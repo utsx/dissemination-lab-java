@@ -10,6 +10,8 @@ import java.net.DatagramSocket;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -17,6 +19,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
+import lab.ClusterWire.Drop;
 import lab.ClusterWire.Plan;
 import lab.ClusterWire.Sample;
 import lab.NodeDisseminationAlgorithm.NodeContext;
@@ -157,6 +160,7 @@ public final class ClusterWorker {
         private final InetSocketAddress relay;
         private final Random peerRandom;
         private final Random lossRandom;
+        private final List<Drop> dropTrace;
         private ScheduledFuture<?> ticks;
         private long firstMillis = -1;
         private long startMillis;
@@ -167,11 +171,13 @@ public final class ClusterWorker {
         private long errors;
         private int round;
         private boolean stopped;
+        private boolean traceTruncated;
 
         ActiveRun(Plan plan, NodeDisseminationAlgorithm.NodeAction action, InetSocketAddress relay) {
             this.plan = plan;
             this.action = action;
             this.relay = relay;
+            dropTrace = plan.trace() ? new ArrayList<>() : null;
             peerRandom = new Random(plan.seed() ^ (0x9E3779B97F4A7C15L * (plan.node() + 1L)));
             lossRandom = new Random(peerRandom.nextLong());
         }
@@ -236,11 +242,19 @@ public final class ClusterWorker {
         }
 
         private void send(int recipient, byte type) {
-            if (!active(System.currentTimeMillis())) {
+            long now = System.currentTimeMillis();
+            if (!active(now)) {
                 return;
             }
             if (lossRandom.nextDouble() < plan.loss()) {
                 dropped++;
+                if (dropTrace != null) {
+                    if (dropTrace.size() < ClusterWire.MAX_TRACE_EVENTS) {
+                        dropTrace.add(new Drop((int) (now - startMillis), recipient, type == ClusterWire.REQUEST));
+                    } else {
+                        traceTruncated = true;
+                    }
+                }
                 return;
             }
             byte[] bytes = ByteBuffer.allocate(ClusterWire.PACKET_BYTES)
@@ -277,7 +291,13 @@ public final class ClusterWorker {
         }
 
         synchronized Sample snapshot() {
-            return new Sample(firstMillis, sent, dropped, received, errors);
+            if (dropTrace == null || dropTrace.isEmpty()) {
+                return new Sample(firstMillis, sent, dropped, received, errors, List.of(), false);
+            }
+            var sample = new Sample(firstMillis, sent, dropped, received, errors, List.copyOf(dropTrace), traceTruncated);
+            dropTrace.clear();
+            traceTruncated = false;
+            return sample;
         }
 
         synchronized Sample stop() {

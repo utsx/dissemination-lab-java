@@ -41,7 +41,7 @@
 <main>
   <header>
     <h1>Граф передачи пакетов</h1>
-    <p>Стрелка идёт от отправителя к получателю UDP-пакета. Цвет узла меняется в момент первого получения обновления.</p>
+    <p>Стрелка идёт от отправителя к получателю UDP-пакета. Красный пунктир показывает, куда должен был уйти пакет, отброшенный из-за настроенных потерь.</p>
     <nav><a href="/swagger-ui/index.html">Swagger UI</a><a href="/cluster.html">Сетевой стенд</a></nav>
   </header>
   <section>
@@ -62,6 +62,7 @@
     <div class="legend">
       <span><span class="arrow" style="--color:#087d67" aria-hidden="true">→</span>Пакет обновления</span>
       <span><span class="arrow" style="--color:#aa5a12" aria-hidden="true">→</span>Пакет запроса</span>
+      <span><span class="arrow" style="--color:#bd2525" aria-hidden="true">⇢</span>Отброшен перед отправкой</span>
       <span><i class="swatch" style="--color:#248d76"></i>Получил обновление</span>
       <span><i class="swatch" style="--color:#a1b2b7"></i>Ожидает обновление</span>
       <span><i class="swatch" style="--color:#be5c48"></i>Недоступен</span>

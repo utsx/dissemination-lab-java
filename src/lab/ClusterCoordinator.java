@@ -202,7 +202,7 @@ final class ClusterCoordinator {
             String implementation = algorithms.find(request.method()).getClass().getName();
             var acknowledgements = exchange(peers, (peer, index) -> peer.prepare(new Plan(token, index, implementation,
                     request.seed(), request.loss(), failures[index], request.sourceCrash(), request.roundMillis(),
-                    request.timeoutMillis(), request.nodes())));
+                    request.timeoutMillis(), request.nodes(), request.trace())));
             requireReady(acknowledgements);
             var names = peers.stream().map(Peer::name).toList();
             resources = containerMetrics.track(names);
@@ -239,6 +239,9 @@ final class ClusterCoordinator {
             stopped = true;
             resources.observeNetwork(samples);
             relay.clear();
+            if (capture != null) {
+                packetGraphs.updateLive(samples);
+            }
             var captured = capture == null ? null : capture.finish();
             var result = result(runId, request, peers, failures, samples, start, elapsed, surviving, transport.forwarded().get());
             resources.finish(result);

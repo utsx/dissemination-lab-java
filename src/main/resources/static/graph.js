@@ -85,9 +85,9 @@ function display(selected, live) {
   slider.disabled = watching;
   play.disabled = watching || events.length === 0;
   document.querySelector("#summary").textContent =
-    format.format(summary.nodeCount) + " узлов · " + format.format(live ? summary.capturedPackets : summary.forwardedPackets) +
+    format.format(summary.nodeCount) + " узлов · " + format.format(summary.forwardedPackets) +
     " переслано · " + format.format(summary.injectedDrops) + " отброшено перед отправкой" +
-    (summary.truncated ? " · для воспроизведения записаны первые 12 000 передач." : ".");
+    (summary.truncated ? " · запись ограничена 12 000 событиями." : ".");
   viewer.hidden = false;
   draw();
 }
@@ -151,14 +151,14 @@ async function pollLive(epoch) {
       statusMessage.textContent = "Прогон завершён · " + data.method;
       return;
     }
-    const events = liveId === data.runId ? graph.events.concat(data.events).slice(-2000) : data.events;
+    const events = liveId === data.runId ? graph.events.concat(data.events) : data.events;
     liveId = data.runId;
     cursor = data.cursor;
     display({summary: {
       runId: data.runId, startedAt: data.startedAt, method: data.method, elapsedMillis: data.elapsedMillis,
-      sourceCrashMillis: data.sourceCrashMillis, nodeCount: data.nodes.length, capturedPackets: data.cursor,
+      sourceCrashMillis: data.sourceCrashMillis, nodeCount: data.nodes.length, forwardedPackets: data.forwardedPackets,
       injectedDrops: data.nodes.reduce((total, node) => total + node.injectedDrops, 0), truncated: data.truncated,
-    }, nodes: data.nodes, events}, true);
+    }, nodes: data.nodes, events: events.sort((a, b) => a.atMillis - b.atMillis).slice(-2000)}, true);
     statusMessage.textContent = "Вживую · " + data.method;
   } catch (error) {
     if (epoch === generation) statusMessage.textContent = "Ожидаю данные · " + error.message;
@@ -198,7 +198,7 @@ function touches(event, node) {
 }
 
 function edgeKey(event) {
-  return event.from + "/" + event.to + "/" + event.request;
+  return event.from + "/" + event.to + "/" + (event.dropped ? "dropped" : event.request);
 }
 
 function draw() {
@@ -232,19 +232,24 @@ function draw() {
       edges.set(key, event);
     }
   }
-  ctx.lineWidth = chosen === null ? 1 : 1.7;
-  ctx.globalAlpha = chosen === null ? 0.35 : 0.7;
   const arrowSize = chosen === null ? 5 : 7;
   for (const event of edges.values()) {
     const [x0, y0] = points[event.from];
     const [x1, y1] = points[event.to];
-    const angle = Math.atan2(y1 - y0, x1 - x0);
+    const direction = Math.atan2(y1 - y0, x1 - x0);
+    const bend = event.dropped ? Math.min(18, Math.hypot(x1 - x0, y1 - y0) / 4) : 0;
+    const controlX = (x0 + x1) / 2 - bend * Math.sin(direction);
+    const controlY = (y0 + y1) / 2 + bend * Math.cos(direction);
+    const angle = Math.atan2(y1 - controlY, x1 - controlX);
     const x = x1 - (size + 2) * Math.cos(angle);
     const y = y1 - (size + 2) * Math.sin(angle);
-    ctx.strokeStyle = ctx.fillStyle = event.request ? "#aa5a12" : "#087d67";
+    ctx.lineWidth = chosen === null ? 1 : 1.7;
+    ctx.globalAlpha = event.dropped || chosen !== null ? 0.7 : 0.35;
+    ctx.strokeStyle = ctx.fillStyle = event.dropped ? "#bd2525" : event.request ? "#aa5a12" : "#087d67";
+    ctx.setLineDash(event.dropped ? [4, 3] : []);
     ctx.beginPath();
     ctx.moveTo(x0, y0);
-    ctx.lineTo(x, y);
+    ctx.quadraticCurveTo(controlX, controlY, x, y);
     ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -253,6 +258,7 @@ function draw() {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+  ctx.setLineDash([]);
   for (const node of graph.nodes) {
     const [x, y] = points[node.node];
     const sourceDown = node.node === 0 && graph.summary.sourceCrashMillis !== null &&

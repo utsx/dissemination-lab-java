@@ -3,6 +3,7 @@ package lab;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
@@ -14,7 +15,6 @@ import lab.ClusterWire.Sample;
 
 final class PacketGraphs {
     private static final int MAX_GRAPHS = 12;
-    private static final int MAX_EVENTS = 12_000;
     private static final int GRAFANA_EVENTS = 400;
     private static final int LIVE_EVENTS = 2_000;
     private final LinkedHashMap<UUID, Graph> graphs = new LinkedHashMap<>();
@@ -45,6 +45,9 @@ final class PacketGraphs {
                 nodes.add(new NodeResult(i, node.name(), node.failedAtStart(), false, node.firstMillis(),
                         node.sentPackets(), node.injectedDrops(), node.receivedPackets(), node.sendErrors()));
             } else {
+                if (!sample.dropTrace().isEmpty()) {
+                    current.capture.recordDrops(i, sample);
+                }
                 Long first = sample.firstMillis() < 0 ? null : sample.firstMillis();
                 nodes.add(new NodeResult(i, node.name(), node.failedAtStart(), true, first,
                         sample.sent(), sample.dropped(), sample.received(), sample.sendErrors()));
@@ -68,13 +71,14 @@ final class PacketGraphs {
         }
         var summary = saved.summary();
         return new LiveGraph(summary.runId(), summary.method(), summary.startedAt(), summary.elapsedMillis(),
-                summary.sourceCrashMillis(), summary.capturedPackets(), summary.truncated(), true, saved.nodes(), List.of());
+                summary.sourceCrashMillis(), summary.capturedPackets(), summary.forwardedPackets(), summary.truncated(),
+                true, saved.nodes(), List.of());
     }
 
     Snapshot grafanaSnapshot() {
         LiveRun current = live;
         if (current != null) {
-            return new Snapshot(current.nodes, current.capture.tail(GRAFANA_EVENTS), current.sourceCrashMillis,
+            return new Snapshot(current.nodes, current.capture.forwardedTail(), current.sourceCrashMillis,
                     Math.max(0, System.currentTimeMillis() - current.startMillis));
         }
         return lastSnapshot;
@@ -107,7 +111,9 @@ final class PacketGraphs {
         private final long startMillis;
         private final List<Event> events = new ArrayList<>();
         private final ArrayDeque<Event> recent = new ArrayDeque<>();
+        private final ArrayDeque<Event> recentForwarded = new ArrayDeque<>();
         private int cursor;
+        private long forwarded;
         private boolean truncated;
         private boolean finished;
 
@@ -121,9 +127,28 @@ final class PacketGraphs {
             }
             long elapsed = Math.max(0, System.currentTimeMillis() - startMillis);
             // Keep playback ordered if the host's wall clock changes during a run.
-            long timestamp = recent.isEmpty() ? elapsed : Math.max(elapsed, recent.getLast().atMillis());
-            var event = new Event(timestamp, sender, recipient, type == ClusterWire.REQUEST);
-            if (events.size() < MAX_EVENTS) {
+            long timestamp = recentForwarded.isEmpty() ? elapsed : Math.max(elapsed, recentForwarded.getLast().atMillis());
+            var event = new Event(timestamp, sender, recipient, type == ClusterWire.REQUEST, false);
+            if (recentForwarded.size() == GRAFANA_EVENTS) {
+                recentForwarded.removeFirst();
+            }
+            recentForwarded.addLast(event);
+            forwarded++;
+            append(event);
+        }
+
+        synchronized void recordDrops(int sender, Sample sample) {
+            if (finished) {
+                return;
+            }
+            truncated |= sample.traceTruncated();
+            for (var drop : sample.dropTrace()) {
+                append(new Event(drop.atMillis(), sender, drop.to(), drop.request(), true));
+            }
+        }
+
+        private void append(Event event) {
+            if (events.size() < ClusterWire.MAX_TRACE_EVENTS) {
                 events.add(event);
             } else {
                 truncated = true;
@@ -137,17 +162,18 @@ final class PacketGraphs {
 
         synchronized Captured finish() {
             finished = true;
-            return new Captured(List.copyOf(events), truncated, tail(GRAFANA_EVENTS));
+            events.sort(Comparator.comparingLong(Event::atMillis));
+            return new Captured(List.copyOf(events), truncated, forwardedTail());
         }
 
         synchronized Window after(int offset) {
             int first = cursor - recent.size();
             int skip = Math.max(0, Math.max(0, offset) - first);
-            return new Window(cursor, truncated, recent.stream().skip(skip).toList());
+            return new Window(cursor, forwarded, truncated, recent.stream().skip(skip).toList());
         }
 
-        synchronized List<Event> tail(int limit) {
-            return recent.stream().skip(Math.max(0, recent.size() - limit)).toList();
+        synchronized List<Event> forwardedTail() {
+            return List.copyOf(recentForwarded);
         }
     }
 
@@ -173,22 +199,23 @@ final class PacketGraphs {
             var currentNodes = nodes;
             long elapsed = Math.max(0, System.currentTimeMillis() - startMillis);
             return new LiveGraph(id, method, Instant.ofEpochMilli(startMillis), elapsed, sourceCrashMillis,
-                    window.cursor(), window.truncated(), false, currentNodes, window.events());
+                    window.cursor(), window.forwarded(), window.truncated(), false, currentNodes, window.events());
         }
     }
 
-    private record Window(int cursor, boolean truncated, List<Event> events) {}
+    private record Window(int cursor, long forwarded, boolean truncated, List<Event> events) {}
 
     record Summary(UUID runId, String method, Instant startedAt, long elapsedMillis, int nodeCount,
                    long forwardedPackets, long injectedDrops, Long sourceCrashMillis,
                    int capturedPackets, boolean truncated) {}
 
-    record Event(long atMillis, int from, int to, boolean request) {}
+    record Event(long atMillis, int from, int to, boolean request, boolean dropped) {}
 
     record Graph(Summary summary, List<NodeResult> nodes, List<Event> events) {}
 
     record LiveGraph(UUID runId, String method, Instant startedAt, long elapsedMillis, Long sourceCrashMillis,
-                     int cursor, boolean truncated, boolean finished, List<NodeResult> nodes, List<Event> events) {}
+                     int cursor, long forwardedPackets, boolean truncated, boolean finished,
+                     List<NodeResult> nodes, List<Event> events) {}
 
     record Captured(List<Event> events, boolean truncated, List<Event> grafanaEdges) {}
 

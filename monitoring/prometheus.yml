@@ -7,3 +7,7 @@ scrape_configs:
     honor_labels: true
     static_configs:
       - targets: ["pushgateway:9091"]
+
+  - job_name: docker-host
+    static_configs:
+      - targets: ["node-exporter:9100"]

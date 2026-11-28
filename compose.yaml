@@ -44,9 +44,25 @@ services:
     depends_on:
       pushgateway:
         condition: service_healthy
+      node-exporter:
+        condition: service_started
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
+
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.meminfo
+      - --collector.loadavg
+      - --collector.diskstats
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
 
   grafana:
     image: grafana/grafana:13.3.2

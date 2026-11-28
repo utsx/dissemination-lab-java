@@ -4,8 +4,10 @@ import static lab.Simulation.*;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -96,6 +98,7 @@ final class ExperimentCommand {
 
     private void runExperiment(Options options, List<DisseminationAlgorithm> algorithms) throws IOException {
         long startedAt = System.nanoTime();
+        long cpuStartedAt = processCpuNanos();
         Path output = options.output();
         Config config = options.config();
         List<Scenario> scenarios = options.scenarios();
@@ -135,9 +138,18 @@ final class ExperimentCommand {
         long cases = (long) scenarios.size() * options.methods().size();
         Report.write(output, config, options.trials(), summaries, algorithms);
         double elapsedSeconds = (System.nanoTime() - startedAt) / 1_000_000_000.0;
-        metrics.publish(summaries, options.trials(), elapsedSeconds);
+        long cpuFinishedAt = processCpuNanos();
+        double cpuSeconds = cpuStartedAt >= 0 && cpuFinishedAt >= cpuStartedAt
+                ? (cpuFinishedAt - cpuStartedAt) / 1_000_000_000.0 : Double.NaN;
+        long heapUsedBytes = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed();
+        var resources = new ExperimentMetrics.RuntimeUsage(elapsedSeconds, cpuSeconds, heapUsedBytes);
+        metrics.publish(summaries, options.trials(), resources);
         System.out.printf("%d runs, %d method–scenario combinations → %s%n",
                 cases * options.trials(), cases, output);
+    }
+
+    private static long processCpuNanos() {
+        return ProcessHandle.current().info().totalCpuDuration().map(Duration::toNanos).orElse(-1L);
     }
 
     private static void line(BufferedWriter writer, String row) throws IOException {

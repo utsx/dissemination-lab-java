@@ -45,7 +45,7 @@ final class ExperimentMetrics {
         this.gatewayAddress = gatewayAddress;
     }
 
-    void publish(Map<Scenario, Map<DisseminationAlgorithm, Summary>> summaries, int trials, double elapsedSeconds) {
+    void publish(Map<Scenario, Map<DisseminationAlgorithm, Summary>> summaries, int trials, RuntimeUsage resources) {
         if (gatewayAddress.isBlank()) {
             return;
         }
@@ -55,7 +55,13 @@ final class ExperimentMetrics {
         gauge("experiment_combinations", "Method and scenario combinations in the latest completed experiment")
                 .register(registry).set(combinations);
         gauge("experiment_wall_seconds", "Elapsed wall time for simulation and report generation")
-                .register(registry).set(elapsedSeconds);
+                .register(registry).set(resources.elapsedSeconds());
+        if (Double.isFinite(resources.cpuSeconds())) {
+            gauge("experiment_process_cpu_seconds", "CPU time used by the Java process during simulation and reporting")
+                    .register(registry).set(resources.cpuSeconds());
+        }
+        gauge("experiment_heap_used_bytes", "Java heap used when simulation and reporting finished")
+                .register(registry).set(resources.heapUsedBytes());
 
         for (var metric : METRICS) {
             var gauge = gauge(metric.name(), metric.help()).labelNames(LABELS).register(registry);
@@ -86,4 +92,6 @@ final class ExperimentMetrics {
     }
 
     private record ScenarioMetric(String name, String help, ToDoubleFunction<Summary> value) {}
+
+    record RuntimeUsage(double elapsedSeconds, double cpuSeconds, long heapUsedBytes) {}
 }

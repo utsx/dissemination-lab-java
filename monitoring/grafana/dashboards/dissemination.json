@@ -8,7 +8,7 @@
   ],
   "editable": false,
   "schemaVersion": 41,
-  "version": 1,
+  "version": 2,
   "timezone": "browser",
   "refresh": "10s",
   "time": {
@@ -701,6 +701,13 @@
         "namePlacement": "left",
         "valueMode": "color"
       }
+    }
+  ],
+  "links": [
+    {
+      "title": "Ресурсы машины Docker",
+      "type": "link",
+      "url": "/d/dissemination-machine"
     }
   ]
 }

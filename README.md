@@ -2,6 +2,8 @@
 
 Дискретная модель сети из 150, 300 и 500 логических узлов на Java 25. Сравниваются single cast, multicast, broadcast, gossip push, gossip push с увеличенным fanout и gossip push–pull.
 
+Учебный отчёт для Университета ИТМО оформлен по ГОСТ 7.32–2017. Доступны [редактируемый Word](docs/itmo-dissemination-report.docx) и [PDF](docs/itmo-dissemination-report.pdf).
+
 [Отчёт с графиками](results/report.html) открывается в браузере после клонирования репозитория. В [results/figures](results/figures) лежат отдельные SVG.
 
 ## Результаты

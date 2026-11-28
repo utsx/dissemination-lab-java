@@ -7,7 +7,7 @@
     "UDP"
   ],
   "schemaVersion": 41,
-  "version": 3,
+  "version": 4,
   "editable": false,
   "timezone": "browser",
   "refresh": "10s",
@@ -15,18 +15,6 @@
     "from": "now-5m",
     "to": "now"
   },
-  "links": [
-    {
-      "title": "Ресурсы машины Docker",
-      "type": "link",
-      "url": "/d/dissemination-machine"
-    },
-    {
-      "title": "Результаты модели",
-      "type": "link",
-      "url": "/d/dissemination"
-    }
-  ],
   "panels": [
     {
       "id": 1,

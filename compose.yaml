@@ -40,7 +40,7 @@ services:
     depends_on:
       report:
         condition: service_started
-    scale: ${CLUSTER_NODES:-120}
+    scale: ${CLUSTER_NODES:-50}
 
   pushgateway:
     image: prom/pushgateway:v1.11.4

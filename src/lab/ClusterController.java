@@ -61,7 +61,7 @@ final class ClusterController {
     @PostMapping("/api/cluster/runs")
     @Operation(summary = "Выполнить один сетевой прогон")
     ClusterResult run(@RequestParam(defaultValue = "push-fanout") String method,
-                      @RequestParam(defaultValue = "120") int nodes,
+                      @RequestParam(defaultValue = "50") int nodes,
                       @RequestParam(defaultValue = "0.3") double loss,
                       @RequestParam(defaultValue = "0.1") double failed,
                       @RequestParam(defaultValue = "0") int sourceCrash,
@@ -77,7 +77,7 @@ final class ClusterController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     @Operation(summary = "Запустить алгоритмы последовательно",
             description = "Серия выполняется в фоне. Порядок и прогресс доступны через GET /api/cluster/series.")
-    SeriesStatus startSeries(@RequestParam(defaultValue = "120") int nodes,
+    SeriesStatus startSeries(@RequestParam(defaultValue = "50") int nodes,
                              @Parameter(description = "Вероятность потери от 0 до 1")
                              @RequestParam(defaultValue = "0.3") double loss,
                              @Parameter(description = "Доля исходно недоступных узлов")

@@ -6,7 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 import io.prometheus.metrics.config.EscapingScheme;
@@ -23,6 +25,7 @@ final class ContainerMetrics {
     private static final Pattern SHORT_ID = Pattern.compile("[a-f0-9]{12}");
 
     private final Path root;
+    private final Map<String, Long> droppedPackets = new ConcurrentHashMap<>();
     private volatile Map<String, Path> directories = Map.of();
     private volatile CompletedRun latest;
 
@@ -34,7 +37,7 @@ final class ContainerMetrics {
         return root != null;
     }
 
-    RunTracker track(Collection<String> containers) {
+    RunTracker track(List<String> containers) {
         return new RunTracker(containers);
     }
 
@@ -43,6 +46,10 @@ final class ContainerMetrics {
         var cpu = Counter.builder().name("dissemination_container_cpu_usage_seconds_total")
                 .help("Cumulative CPU time charged to this Docker container")
                 .labelNames("container").register(registry);
+        var drops = Counter.builder().name("dissemination_container_dropped_packets_total")
+                .help("Cumulative packets intentionally dropped by each sender since the coordinator started")
+                .labelNames("container").register(registry);
+        containers.forEach(id -> drops.labelValues(id).inc(droppedPackets.getOrDefault(id, 0L)));
         var memory = gauge(registry, "memory_working_set_bytes", "Container memory excluding inactive file cache", "container");
         var runCpu = gauge(registry, "last_run_cpu_ratio", "Mean CPU use between the first and final samples of the last run",
                 "container", "method");
@@ -163,11 +170,24 @@ final class ContainerMetrics {
     }
 
     final class RunTracker {
-        private final Collection<String> containers;
+        private final List<String> containers;
+        private final long[] countedDrops;
         private final Map<String, Range> ranges = new HashMap<>();
 
-        RunTracker(Collection<String> containers) {
+        RunTracker(List<String> containers) {
             this.containers = containers;
+            this.countedDrops = new long[containers.size()];
+        }
+
+        void observeNetwork(List<ClusterWire.Sample> samples) {
+            for (int i = 0; i < samples.size(); i++) {
+                var sample = samples.get(i);
+                // Workers report a cumulative count per run. Record only the newly observed drops.
+                if (sample != null && sample.dropped() > countedDrops[i]) {
+                    droppedPackets.merge(containers.get(i), sample.dropped() - countedDrops[i], Long::sum);
+                    countedDrops[i] = sample.dropped();
+                }
+            }
         }
 
         void observe() {

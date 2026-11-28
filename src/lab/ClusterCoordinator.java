@@ -154,6 +154,7 @@ final class ClusterCoordinator {
         running.set(true);
 
         List<Peer> peers = List.of();
+        ContainerMetrics.RunTracker resources = null;
         boolean stopped = false;
         try {
             peers = peers();
@@ -171,11 +172,11 @@ final class ClusterCoordinator {
                     request.seed(), request.loss(), failures[index], request.sourceCrash(), request.roundMillis(),
                     request.timeoutMillis(), request.nodes())));
             requireReady(acknowledgements);
+            resources = containerMetrics.track(peers.stream().map(Peer::name).toList());
             var transport = relay.prepare(token, targets);
             long start = System.currentTimeMillis() + START_LEAD_MS;
             requireReady(exchange(peers, (peer, index) -> peer.start(start)));
 
-            var resources = containerMetrics.track(peers.stream().map(Peer::name).toList());
             if (containerMetrics.enabled()) {
                 Thread.sleep(Math.max(0, start - RESOURCE_SAMPLE_LEAD_MS - System.currentTimeMillis()));
                 resources.observe();
@@ -186,6 +187,7 @@ final class ClusterCoordinator {
             while (System.currentTimeMillis() < deadline) {
                 Thread.sleep(Math.min(POLL_MS, Math.max(0, deadline - System.currentTimeMillis())));
                 var samples = exchange(peers, (peer, index) -> peer.sample(ClusterWire.STATUS));
+                resources.observeNetwork(samples);
                 resources.observe();
                 if (informedCount(samples, failures, request.sourceCrash()) == surviving) {
                     break;
@@ -195,6 +197,7 @@ final class ClusterCoordinator {
             long elapsed = Math.min(request.timeoutMillis(), Math.max(0, System.currentTimeMillis() - start));
             var samples = exchange(peers, (peer, index) -> peer.sample(ClusterWire.STOP));
             stopped = true;
+            resources.observeNetwork(samples);
             var result = result(runId, request, peers, failures, samples, start, elapsed, surviving, transport.forwarded().get());
             resources.finish(result);
             latest.put(request.method(), result);
@@ -202,7 +205,10 @@ final class ClusterCoordinator {
         } finally {
             try {
                 if (!stopped && peers.size() == request.nodes()) {
-                    exchange(peers, (peer, index) -> peer.sample(ClusterWire.STOP));
+                    var samples = exchange(peers, (peer, index) -> peer.sample(ClusterWire.STOP));
+                    if (resources != null) {
+                        resources.observeNetwork(samples);
+                    }
                 }
             } finally {
                 if (relay != null) {

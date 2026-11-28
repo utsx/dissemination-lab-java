@@ -7,12 +7,12 @@
     "UDP"
   ],
   "schemaVersion": 41,
-  "version": 5,
+  "version": 7,
   "editable": false,
   "timezone": "browser",
-  "refresh": "10s",
+  "refresh": "1s",
   "time": {
-    "from": "now-5m",
+    "from": "now-1m",
     "to": "now"
   },
   "panels": [
@@ -221,13 +221,13 @@
     },
     {
       "id": 6,
-      "title": "CPU и память Java-контейнеров",
+      "title": "CPU, память и потери Java-контейнеров",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
         "uid": "dissemination-prometheus"
       },
-      "description": "Данные Linux cgroup v2. Слева CPU как доля одного логического ядра. Справа рабочий набор памяти. Фильтр выбирает один контейнер, несколько или все.",
+      "description": "CPU показан в долях одного логического ядра. Память снимается из cgroup v2. Пунктир показывает скорость отбрасывания пакетов по каждому отправителю, усреднённую за 2 секунды.",
       "gridPos": {
         "x": 0,
         "y": 4,
@@ -257,6 +257,19 @@
           "expr": "dissemination_container_memory_working_set_bytes{container=~\"${container:regex}\"}",
           "refId": "B",
           "legendFormat": "{{container}} · RAM",
+          "instant": false,
+          "range": true,
+          "interval": "500ms"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "rate(dissemination_container_dropped_packets_total{container=~\"${container:regex}\"}[2s])",
+          "refId": "C",
+          "legendFormat": "{{container}} · Потери",
           "instant": false,
           "range": true,
           "interval": "500ms"
@@ -305,6 +318,36 @@
               {
                 "id": "custom.axisLabel",
                 "value": "Память"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Потери, пак./с"
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
               }
             ]
           }
@@ -780,6 +823,16 @@
         "allValue": ".*",
         "options": []
       }
+    ]
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "1s",
+      "5s",
+      "10s",
+      "30s",
+      "1m",
+      "5m"
     ]
   }
 }

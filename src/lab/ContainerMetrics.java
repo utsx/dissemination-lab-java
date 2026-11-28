@@ -15,6 +15,8 @@ import io.prometheus.metrics.core.metrics.Gauge;
 import io.prometheus.metrics.expositionformats.PrometheusTextFormatWriter;
 import io.prometheus.metrics.model.registry.PrometheusRegistry;
 
+import lab.ClusterCoordinator.ClusterResult;
+
 /** Samples the cgroup v2 of each registered Docker worker from a read-only mount. */
 final class ContainerMetrics {
     private static final Pattern CONTAINER_DIRECTORY = Pattern.compile("(?:docker-)?([a-f0-9]{64})(?:\\.scope)?");
@@ -22,7 +24,7 @@ final class ContainerMetrics {
 
     private final Path root;
     private volatile Map<String, Path> directories = Map.of();
-    private volatile Map<String, RunUsage> latest = Map.of();
+    private volatile CompletedRun latest;
 
     ContainerMetrics(String cgroupRoot) {
         root = cgroupRoot.isBlank() ? null : Path.of(cgroupRoot);
@@ -53,16 +55,47 @@ final class ContainerMetrics {
             cpu.labelValues(id).inc(sample.cpuMicros() / 1_000_000.0);
             memory.labelValues(id).set(sample.memoryBytes());
         });
-        latest.forEach((id, sample) -> {
-            if (containers.contains(id)) {
-                runCpu.labelValues(id, sample.method()).set(sample.cpuRatio());
-                runPeak.labelValues(id, sample.method()).set(sample.peakMemoryBytes());
-                runSamples.labelValues(id, sample.method()).set(sample.samples());
-            }
-        });
+        var completed = latest;
+        if (completed != null) {
+            String method = completed.result().request().method();
+            completed.resources().forEach((id, sample) -> {
+                if (containers.contains(id)) {
+                    runCpu.labelValues(id, method).set(sample.cpuRatio());
+                    runPeak.labelValues(id, method).set(sample.peakMemoryBytes());
+                    runSamples.labelValues(id, method).set(sample.samples());
+                }
+            });
+            recordLossMetrics(registry, completed.result());
+        }
         var out = new ByteArrayOutputStream();
         PrometheusTextFormatWriter.create().write(out, registry.scrape(), EscapingScheme.DEFAULT);
         return out.toByteArray();
+    }
+
+    private static void recordLossMetrics(PrometheusRegistry registry, ClusterResult run) {
+        String method = run.request().method();
+        gauge(registry, "last_run_configured_loss_ratio", "Configured probability of dropping a send in the last run")
+                .set(run.request().loss());
+        gauge(registry, "last_run_drop_count", "Packets intentionally dropped by the senders in the last run")
+                .set(run.injectedDrops());
+        long attempts = run.sentPackets() + run.injectedDrops() + run.sendErrors();
+        if (attempts > 0) {
+            gauge(registry, "last_run_observed_loss_ratio", "Fraction of send attempts intentionally dropped in the last run")
+                    .set((double) run.injectedDrops() / attempts);
+        }
+        var drops = gauge(registry, "last_run_dropped_packets", "Packets intentionally dropped by this sender",
+                "container", "method");
+        var loss = gauge(registry, "last_run_loss_ratio", "Fraction of send attempts intentionally dropped by this sender",
+                "container", "method");
+        for (var node : run.nodes()) {
+            if (node.connected()) {
+                drops.labelValues(node.name(), method).set(node.injectedDrops());
+                long nodeAttempts = node.sentPackets() + node.injectedDrops() + node.sendErrors();
+                if (nodeAttempts > 0) {
+                    loss.labelValues(node.name(), method).set((double) node.injectedDrops() / nodeAttempts);
+                }
+            }
+        }
     }
 
     private static Gauge gauge(PrometheusRegistry registry, String name, String help, String... labels) {
@@ -142,17 +175,17 @@ final class ContainerMetrics {
                     range == null ? new Range(sample, sample, sample.memoryBytes(), 1) : range.append(sample)));
         }
 
-        void finish(String method) {
+        void finish(ClusterResult run) {
             observe();
             var result = new HashMap<String, RunUsage>();
             ranges.forEach((id, range) -> {
                 long cpu = range.last().cpuMicros() - range.first().cpuMicros();
                 long duration = range.last().timeNanos() - range.first().timeNanos();
                 if (cpu >= 0 && duration > 0) {
-                    result.put(id, new RunUsage(method, cpu * 1_000.0 / duration, range.peakMemoryBytes(), range.samples()));
+                    result.put(id, new RunUsage(cpu * 1_000.0 / duration, range.peakMemoryBytes(), range.samples()));
                 }
             });
-            latest = Map.copyOf(result);
+            latest = new CompletedRun(run, Map.copyOf(result));
         }
     }
 
@@ -164,5 +197,7 @@ final class ContainerMetrics {
         }
     }
 
-    private record RunUsage(String method, double cpuRatio, long peakMemoryBytes, int samples) {}
+    private record RunUsage(double cpuRatio, long peakMemoryBytes, int samples) {}
+
+    private record CompletedRun(ClusterResult result, Map<String, RunUsage> resources) {}
 }

@@ -7,7 +7,7 @@
     "UDP"
   ],
   "schemaVersion": 41,
-  "version": 4,
+  "version": 5,
   "editable": false,
   "timezone": "browser",
   "refresh": "10s",
@@ -28,7 +28,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 24,
+        "w": 6,
         "h": 4
       },
       "targets": [
@@ -62,6 +62,159 @@
           "unit": "none",
           "min": 0,
           "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Задано потерь",
+      "description": "Вероятность отбрасывания каждой попытки отправки в последнем прогоне.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_container_last_run_configured_loss_ratio",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "noValue": "—",
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "Отброшено пакетов",
+      "description": "Число пакетов, отброшенных отправителями в последнем прогоне.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_container_last_run_drop_count",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "—",
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "title": "Доля потерь",
+      "description": "Отброшенные пакеты, делённые на число попыток отправки в последнем прогоне.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_container_last_run_observed_loss_ratio",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "noValue": "—",
+          "decimals": 1
         },
         "overrides": []
       }
@@ -160,13 +313,13 @@
     },
     {
       "id": 7,
-      "title": "Ресурсы контейнеров за последний прогон",
+      "title": "CPU, память и потери за последний прогон",
       "type": "table",
       "datasource": {
         "type": "prometheus",
         "uid": "dissemination-prometheus"
       },
-      "description": "CPU усреднён между стартовым и финальным снимками. Память — максимум по снятым значениям. Снимки сохраняют короткий прогон, даже если он завершился между опросами Prometheus.",
+      "description": "CPU усреднён между стартовым и финальным снимками. Память — максимум по снятым значениям. Снимки сохраняют короткий прогон, даже если он завершился между опросами Prometheus. Потери посчитаны по отправителям. Пустая доля означает, что контейнер не отправлял пакеты.",
       "gridPos": {
         "x": 0,
         "y": 16,
@@ -212,6 +365,32 @@
           "instant": true,
           "range": false,
           "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (container, method) (dissemination_container_last_run_dropped_packets{container=~\"${container:regex}\"})",
+          "refId": "D",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (container, method) (dissemination_container_last_run_loss_ratio{container=~\"${container:regex}\"})",
+          "refId": "E",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
         }
       ],
       "transformations": [
@@ -231,16 +410,20 @@
             "indexByName": {
               "container": 0,
               "method": 1,
-              "Value #A": 2,
-              "Value #B": 3,
-              "Value #C": 4
+              "Value #D": 2,
+              "Value #E": 3,
+              "Value #A": 4,
+              "Value #B": 5,
+              "Value #C": 6
             },
             "renameByName": {
               "container": "Контейнер",
               "method": "Алгоритм",
               "Value #A": "CPU, среднее",
               "Value #B": "Память, максимум",
-              "Value #C": "Снимки"
+              "Value #C": "Снимки",
+              "Value #D": "Отброшено пакетов",
+              "Value #E": "Доля потерь"
             }
           }
         }
@@ -250,7 +433,7 @@
         "cellHeight": "sm",
         "sortBy": [
           {
-            "displayName": "CPU, среднее",
+            "displayName": "Отброшено пакетов",
             "desc": true
           }
         ]
@@ -301,6 +484,38 @@
               {
                 "id": "decimals",
                 "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Отброшено пакетов"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Доля потерь"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
               }
             ]
           }

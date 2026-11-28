@@ -195,8 +195,8 @@ final class ClusterCoordinator {
             long elapsed = Math.min(request.timeoutMillis(), Math.max(0, System.currentTimeMillis() - start));
             var samples = exchange(peers, (peer, index) -> peer.sample(ClusterWire.STOP));
             stopped = true;
-            resources.finish(request.method());
             var result = result(runId, request, peers, failures, samples, start, elapsed, surviving, transport.forwarded().get());
+            resources.finish(result);
             latest.put(request.method(), result);
             return result;
         } finally {

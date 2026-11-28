@@ -1,0 +1,21 @@
+name: dissemination-lab-java
+
+services:
+  experiment:
+    build: .
+    volumes:
+      - results:/results
+
+  report:
+    image: eclipse-temurin:25-jdk
+    command: ["jwebserver", "-b", "0.0.0.0", "-p", "8080", "-d", "/results"]
+    depends_on:
+      experiment:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${REPORT_PORT:-8765}:8080"
+    volumes:
+      - results:/results:ro
+
+volumes:
+  results:

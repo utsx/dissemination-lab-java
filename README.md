@@ -42,12 +42,13 @@ docker compose logs experiment
 
 ## Запуск
 
-Требуется JDK 25. Симулятор и генератор отчёта используют стандартную библиотеку Java. Команды выполняются из каталога проекта.
+Требуются JDK 25 и Maven. Команды выполняются из каталога проекта.
 
 Воспроизвести полную матрицу в отдельном каталоге:
 
 ```sh
-java --source 25 src/lab/Main.java --source-crash 3 --out reproduced
+mvn package
+java -jar target/dissemination-lab-java-1.0.0.jar --source-crash 3 --out reproduced
 ```
 
 По умолчанию используются размеры сети 150, 300 и 500, потери 0%, 10%, 30% и 50%, исходные отказы 0%, 10% и 30%, 50 повторов, seed 20261112 и горизонт в 600 раундов по 20 модельных мс. `--source-crash 3` добавляет сценарии с отключением источника в начале третьего раунда. Итого 72 сценария × 6 методов × 50 повторов = 21 600 прогонов. При одинаковом seed в каждом алгоритме выбирается один и тот же набор исходно отказавших узлов. Java использует собственный генератор случайных чисел, поэтому результаты отдельных стохастических прогонов отличаются от Python-версии.
@@ -55,15 +56,17 @@ java --source 25 src/lab/Main.java --source-crash 3 --out reproduced
 Запустить короткую серию для 120 узлов:
 
 ```sh
-java --source 25 src/lab/Main.java --nodes 120 --loss 0.2 --failed 0.1 --methods broadcast push push-fanout push-pull --fanout 4 --trials 10 --out demo
+java -jar target/dissemination-lab-java-1.0.0.jar --nodes 120 --loss 0.2 --failed 0.1 --methods broadcast push push-fanout push-pull --fanout 4 --trials 10 --out demo
 ```
 
-`java --source 25 src/lab/Main.java --help` показывает все параметры. Для пользовательских серий отчёт строит графики по имеющимся сценариям.
+`java -jar target/dissemination-lab-java-1.0.0.jar --help` показывает все параметры. Для пользовательских серий отчёт строит графики по имеющимся сценариям.
+
+Чтобы добавить алгоритм, реализуйте `DisseminationAlgorithm` в `src/lab/algorithms` или его подпакете и задайте уникальный `id()`. После сборки при запуске Spring Boot зарегистрирует класс как бин. Идентификатор появится в `--help` и станет доступен в `--methods`.
 
 ## Содержимое проекта
 
 - `Simulation.java` моделирует раунды, поведение узлов, потери пакетов и отказы.
-- `Main.java` запускает серии, рассчитывает метрики и выгружает CSV.
+- `Main.java` запускает контекст Spring Boot, а `ExperimentCommand.java` запускает серии, рассчитывает метрики и выгружает CSV.
 - `Report.java` и `Chart.java` создают HTML и SVG.
 
 | Файл | Содержимое |

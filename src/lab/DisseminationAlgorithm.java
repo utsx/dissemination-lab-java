@@ -1,9 +1,8 @@
 package lab;
 
 /**
- * A protocol discovered from a top-level implementation in lab.algorithms or a subpackage.
- * Implementations must have a no-argument constructor. Keep mutable state in the action
- * returned by start so concurrent runs can use the same algorithm.
+ * Spring discovers concrete implementations in lab.algorithms and its subpackages as beans.
+ * Keep mutable state in the action returned by start so concurrent runs can use the same bean.
  */
 public interface DisseminationAlgorithm {
     /** A unique CLI identifier made of lowercase letters, digits, and hyphens. */

@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 
 final class Report {
     static void write(Path output, Config config, int trials,
-                      Map<Scenario, Map<DisseminationAlgorithm, Main.Summary>> results,
+                      Map<Scenario, Map<DisseminationAlgorithm, ExperimentCommand.Summary>> results,
                       List<DisseminationAlgorithm> algorithms) throws IOException {
         Path figures = Files.createDirectories(output.resolve("figures"));
         List<Scenario> steady = results.keySet().stream().filter(scenario -> scenario.sourceCrash() == 0).toList();
@@ -91,13 +91,13 @@ final class Report {
                 number(config.rounds()), number(config.groupSize()), number(config.fanout())));
 
         if (results.containsKey(baseline) && !baseline.equals(comparison)) {
-            Map<DisseminationAlgorithm, Main.Summary> summaries = results.get(baseline);
+            Map<DisseminationAlgorithm, ExperimentCommand.Summary> summaries = results.get(baseline);
             page.append("<h3>").append(label(baseline)).append("</h3>").append(table(summaries, config));
             int baselineRounds = summaries.keySet().stream().anyMatch(method -> method.id().equals("unicast")) ? nodes : 80;
             coverageFigure(page, figures, "coverage-baseline", baseline, summaries, config, baselineRounds);
         }
 
-        Map<DisseminationAlgorithm, Main.Summary> comparisonMethods = results.get(comparison);
+        Map<DisseminationAlgorithm, ExperimentCommand.Summary> comparisonMethods = results.get(comparison);
         page.append("<h3>").append(label(comparison)).append("</h3>").append(table(comparisonMethods, config));
         coverageFigure(page, figures, "coverage-loss-and-failures", comparison, comparisonMethods, config, 80);
         page.append(analysis(comparison, comparisonMethods, trials, config));
@@ -155,7 +155,7 @@ final class Report {
         Files.writeString(output.resolve("report.html"), page);
     }
 
-    private static String analysis(Scenario scenario, Map<DisseminationAlgorithm, Main.Summary> summaries,
+    private static String analysis(Scenario scenario, Map<DisseminationAlgorithm, ExperimentCommand.Summary> summaries,
                                    int trials, Config config) {
         var text = new StringBuilder();
         var broadcast = summaries.entrySet().stream().filter(entry -> entry.getKey().id().equals("broadcast"))
@@ -179,7 +179,7 @@ final class Report {
         return text.toString();
     }
 
-    private static String table(Map<DisseminationAlgorithm, Main.Summary> summaries, Config config) {
+    private static String table(Map<DisseminationAlgorithm, ExperimentCommand.Summary> summaries, Config config) {
         var table = new StringBuilder("""
                 <div class="scroll"><table><thead><tr><th>Метод</th><th>Охват, сред.</th>
                 <th>P(T₉₅)</th><th>T₉₅, мед.</th><th>P(T₁₀₀)</th><th>T₁₀₀, мед.</th>
@@ -200,7 +200,7 @@ final class Report {
     }
 
     private static void coverageFigure(StringBuilder page, Path figures, String name, Scenario scenario,
-                                       Map<DisseminationAlgorithm, Main.Summary> summaries, Config config, int window) throws IOException {
+                                       Map<DisseminationAlgorithm, ExperimentCommand.Summary> summaries, Config config, int window) throws IOException {
         int rounds = Math.min(config.rounds(), window);
         var series = new ArrayList<Chart.Series>();
         summaries.forEach((method, summary) -> {
@@ -216,7 +216,7 @@ final class Report {
 
     private static void timeFigure(StringBuilder page, Path figures, String name, String title,
                                    List<Scenario> scenarios, ToDoubleFunction<Scenario> x, String xLabel,
-                                   Map<Scenario, Map<DisseminationAlgorithm, Main.Summary>> results,
+                                   Map<Scenario, Map<DisseminationAlgorithm, ExperimentCommand.Summary>> results,
                                    List<DisseminationAlgorithm> gossip, Config config) throws IOException {
         if (scenarios.size() < 2) {
             return;
@@ -233,9 +233,9 @@ final class Report {
     }
 
     private static List<Chart.Series> sweep(List<Scenario> scenarios, ToDoubleFunction<Scenario> x,
-                                          Map<Scenario, Map<DisseminationAlgorithm, Main.Summary>> results,
+                                          Map<Scenario, Map<DisseminationAlgorithm, ExperimentCommand.Summary>> results,
                                           List<DisseminationAlgorithm> methods,
-                                          ToDoubleFunction<Main.Summary> metric) {
+                                          ToDoubleFunction<ExperimentCommand.Summary> metric) {
         return methods.stream().filter(results.get(scenarios.getFirst())::containsKey)
                 .map(method -> new Chart.Series(method, scenarios.stream()
                         .map(s -> new Chart.Point(x.applyAsDouble(s), metric.applyAsDouble(results.get(s).get(method))))

@@ -53,6 +53,11 @@ final class ClusterController {
         return cluster.containerMetrics();
     }
 
+    @GetMapping(value = "/packet-graph-metrics", produces = "text/plain;version=0.0.4;charset=utf-8")
+    byte[] packetGraphMetrics() throws IOException {
+        return PacketGraphMetrics.expose(cluster.packetGraphs().grafanaSnapshot());
+    }
+
     @PostMapping("/api/cluster/runs")
     @Operation(summary = "Выполнить один сетевой прогон")
     ClusterResult run(@RequestParam(defaultValue = "push-fanout") String method,
@@ -99,6 +104,15 @@ final class ClusterController {
     @Operation(summary = "Показать прогоны с записанным графом пакетов")
     ResponseEntity<List<PacketGraphs.Summary>> traces() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(cluster.packetGraphs().catalog());
+    }
+
+    @GetMapping("/api/cluster/runs/live")
+    @Operation(summary = "Получить новые передачи текущего прогона")
+    ResponseEntity<PacketGraphs.LiveGraph> live(@RequestParam(required = false) UUID runId,
+                                               @RequestParam(defaultValue = "0") int after) {
+        var graph = cluster.packetGraphs().live(runId, after);
+        return graph == null ? ResponseEntity.noContent().build()
+                : ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(graph);
     }
 
     @GetMapping("/api/cluster/runs/{runId}/graph")

@@ -4,15 +4,21 @@ const runSelect = document.querySelector("#run");
 const focus = document.querySelector("#focus");
 const slider = document.querySelector("#time");
 const play = document.querySelector("#play");
+const watch = document.querySelector("#watch");
 const statusMessage = document.querySelector("#status");
 const viewer = document.querySelector("#viewer");
 const canvas = document.querySelector("#graph");
 const format = new Intl.NumberFormat("ru-RU");
-const requestedRun = new URLSearchParams(location.search).get("runId");
+const params = new URLSearchParams(location.search);
+const requestedRun = params.get("runId");
 let catalogKey = "";
 let graph;
 let points = [];
 let animation = 0;
+let watching = false;
+let generation = 0;
+let liveId = null;
+let cursor = 0;
 
 async function getJson(path) {
   const response = await fetch(path, {cache: "no-store"});
@@ -22,8 +28,10 @@ async function getJson(path) {
 }
 
 async function refreshCatalog() {
+  if (watching) return;
   try {
     const data = await getJson("/api/cluster/runs/traces");
+    if (watching) return;
     const key = data.map(row => row.runId).join(",");
     if (catalogKey === key && runSelect.options.length) return;
     catalogKey = key;
@@ -35,7 +43,7 @@ async function refreshCatalog() {
       statusMessage.textContent = "Запустите серию в Swagger или включите trace=true для одиночного прогона.";
       return;
     }
-    const preferred = runSelect.value || requestedRun;
+    const preferred = runSelect.value || graph?.summary.runId || requestedRun;
     runSelect.replaceChildren(...data.map(row => new Option(
       row.method + " · " + new Date(row.startedAt).toLocaleTimeString("ru-RU") + " · " + row.nodeCount + " узлов",
       row.runId,
@@ -54,23 +62,90 @@ async function selectRun() {
   statusMessage.textContent = "Загружаю граф…";
   try {
     const selected = await getJson("/api/cluster/runs/" + encodeURIComponent(runId) + "/graph");
-    if (runSelect.value !== runId) return;
-    graph = selected;
-    const {summary, nodes, events} = graph;
-    focus.replaceChildren(new Option("Все узлы", ""), ...nodes.map(node =>
-      new Option((node.node + 1) + " · " + node.name, node.node)));
-    slider.max = Math.max(1, summary.elapsedMillis, events.at(-1)?.atMillis || 0);
-    slider.value = slider.max;
-    play.disabled = events.length === 0;
-    statusMessage.textContent = summary.method + " · " + new Date(summary.startedAt).toLocaleString("ru-RU");
-    document.querySelector("#summary").textContent =
-      format.format(summary.nodeCount) + " узлов · " + format.format(summary.capturedPackets) +
-      " записанных передач · " + format.format(summary.injectedDrops) + " отброшено перед отправкой" +
-      (summary.truncated ? " · записаны первые 12 000 передач прогона." : ".");
-    viewer.hidden = false;
-    draw();
+    if (watching || runSelect.value !== runId) return;
+    display(selected, false);
+    statusMessage.textContent = selected.summary.method + " · " + new Date(selected.summary.startedAt).toLocaleString("ru-RU");
   } catch (error) {
     statusMessage.textContent = "Граф недоступен. " + error.message;
+  }
+}
+
+function display(selected, live) {
+  const changed = graph?.summary.runId !== selected.summary.runId;
+  graph = selected;
+  const {summary, nodes, events} = graph;
+  if (changed) {
+    focus.replaceChildren(new Option("Все узлы", ""), ...nodes.map(node =>
+      new Option((node.node + 1) + " · " + node.name, node.node)));
+  }
+  slider.max = Math.max(1, summary.elapsedMillis, events.at(-1)?.atMillis || 0);
+  slider.value = live ? summary.elapsedMillis : slider.max;
+  slider.disabled = watching;
+  play.disabled = watching || events.length === 0;
+  document.querySelector("#summary").textContent =
+    format.format(summary.nodeCount) + " узлов · " + format.format(live ? summary.capturedPackets : summary.forwardedPackets) +
+    " переслано · " + format.format(summary.injectedDrops) + " отброшено перед отправкой" +
+    (summary.truncated ? " · для воспроизведения записаны первые 12 000 передач." : ".");
+  viewer.hidden = false;
+  draw();
+}
+
+function watchMode(enabled) {
+  watching = enabled;
+  generation++;
+  stop();
+  liveId = null;
+  cursor = 0;
+  watch.textContent = enabled ? "Выбрать запись" : "Смотреть вживую";
+  if (enabled) {
+    runSelect.disabled = true;
+    slider.disabled = true;
+    play.disabled = true;
+    statusMessage.textContent = "Ожидаю запуск с записью пакетов…";
+    pollLive(generation);
+  } else {
+    catalogKey = "";
+    if (graph) runSelect.value = graph.summary.runId;
+    if (graph) display(graph, false);
+    refreshCatalog();
+  }
+}
+
+async function pollLive(epoch) {
+  if (!watching || epoch !== generation) return;
+  try {
+    const query = new URLSearchParams({after: cursor});
+    if (liveId) query.set("runId", liveId);
+    const response = await fetch("/api/cluster/runs/live?" + query.toString(), {cache: "no-store"});
+    if (epoch !== generation) return;
+    if (response.status === 204) {
+      if (liveId) {
+        const finished = liveId;
+        liveId = null;
+        cursor = 0;
+        const saved = await getJson("/api/cluster/runs/" + encodeURIComponent(finished) + "/graph");
+        if (epoch !== generation) return;
+        display(saved, false);
+        statusMessage.textContent = "Прогон завершён. Ожидаю следующий запуск.";
+      }
+      return;
+    }
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    if (epoch !== generation) return;
+    const events = liveId === data.runId ? graph.events.concat(data.events).slice(-2000) : data.events;
+    liveId = data.runId;
+    cursor = data.cursor;
+    display({summary: {
+      runId: data.runId, startedAt: data.startedAt, method: data.method, elapsedMillis: data.elapsedMillis,
+      sourceCrashMillis: data.sourceCrashMillis, nodeCount: data.nodes.length, capturedPackets: data.cursor,
+      injectedDrops: data.nodes.reduce((total, node) => total + node.injectedDrops, 0), truncated: data.truncated,
+    }, nodes: data.nodes, events}, true);
+    statusMessage.textContent = "Вживую · " + data.method;
+  } catch (error) {
+    if (epoch === generation) statusMessage.textContent = "Ожидаю данные · " + error.message;
+  } finally {
+    if (watching && epoch === generation) setTimeout(() => pollLive(epoch), 150);
   }
 }
 
@@ -113,8 +188,8 @@ function draw() {
     return [width / 2 + radius * Math.cos(angle), height / 2 + radius * Math.sin(angle)];
   });
   const chosen = focus.value === "" ? null : Number(focus.value);
-  const finished = time >= +slider.max;
-  const recent = Math.max(32, +slider.max / 8);
+  const finished = liveId === null && time >= +slider.max;
+  const recent = liveId === null ? Math.max(32, +slider.max / 8) : 650;
   const candidates = graph.events.filter(e => e.atMillis <= time &&
     (finished || e.atMillis >= time - recent) && (chosen === null || e.from === chosen || e.to === chosen));
   const edges = new Map();
@@ -171,6 +246,8 @@ runSelect.addEventListener("change", selectRun);
 focus.addEventListener("change", draw);
 slider.addEventListener("input", () => { stop(); draw(); });
 play.addEventListener("click", () => animation ? stop() : progress());
+watch.addEventListener("click", () => watchMode(!watching));
 new ResizeObserver(draw).observe(canvas);
-refreshCatalog();
+if (params.get("live") === "1") watchMode(true);
+else refreshCatalog();
 setInterval(refreshCatalog, 3000);

@@ -39,7 +39,10 @@
     <nav><a href="/swagger-ui/index.html">Swagger UI</a><a href="/cluster.html">Сетевой стенд</a></nav>
   </header>
   <section>
-    <label>Прогон<select id="run" disabled></select></label>
+    <div class="controls">
+      <button id="watch" type="button">Смотреть вживую</button>
+      <label class="range">Прогон<select id="run" disabled></select></label>
+    </div>
     <p id="status" role="status">Загружаю записанные прогоны…</p>
   </section>
   <section id="viewer" hidden>

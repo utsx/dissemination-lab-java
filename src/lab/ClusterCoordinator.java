@@ -202,11 +202,15 @@ final class ClusterCoordinator {
                     request.seed(), request.loss(), failures[index], request.sourceCrash(), request.roundMillis(),
                     request.timeoutMillis(), request.nodes())));
             requireReady(acknowledgements);
-            resources = containerMetrics.track(peers.stream().map(Peer::name).toList());
+            var names = peers.stream().map(Peer::name).toList();
+            resources = containerMetrics.track(names);
             long start = System.currentTimeMillis() + START_LEAD_MS;
             var capture = request.trace() ? new PacketGraphs.Capture(start) : null;
             var transport = relay.prepare(token, targets, capture);
             requireReady(exchange(peers, (peer, index) -> peer.start(start)));
+            if (capture != null) {
+                packetGraphs.beginLive(runId, request, start, names, failures, capture);
+            }
 
             if (containerMetrics.enabled()) {
                 Thread.sleep(Math.max(0, start - RESOURCE_SAMPLE_LEAD_MS - System.currentTimeMillis()));
@@ -218,6 +222,9 @@ final class ClusterCoordinator {
             while (System.currentTimeMillis() < deadline) {
                 Thread.sleep(Math.min(POLL_MS, Math.max(0, deadline - System.currentTimeMillis())));
                 var samples = exchange(peers, (peer, index) -> peer.sample(ClusterWire.STATUS));
+                if (capture != null) {
+                    packetGraphs.updateLive(samples);
+                }
                 resources.observeNetwork(samples);
                 resources.observe();
                 if (informedCount(samples, failures, request.sourceCrash()) == surviving) {
@@ -250,6 +257,7 @@ final class ClusterCoordinator {
                 if (relay != null) {
                     relay.clear();
                 }
+                packetGraphs.endLive();
                 activeAlgorithm = null;
                 running.set(false);
                 control.unlock();

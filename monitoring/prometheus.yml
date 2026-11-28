@@ -23,3 +23,10 @@ scrape_configs:
     scrape_timeout: 400ms
     static_configs:
       - targets: ["report:8080"]
+
+  - job_name: dissemination-packet-graph
+    metrics_path: /packet-graph-metrics
+    scrape_interval: 500ms
+    scrape_timeout: 400ms
+    static_configs:
+      - targets: ["report:8080"]

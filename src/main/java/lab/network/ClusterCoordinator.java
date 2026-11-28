@@ -1,4 +1,4 @@
-package lab;
+package lab.network;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -34,8 +34,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
-import lab.ClusterWire.Plan;
-import lab.ClusterWire.Sample;
+import lab.algorithms.AlgorithmCatalog;
+import lab.algorithms.DisseminationAlgorithm;
+import lab.algorithms.NodeDisseminationAlgorithm;
+import lab.algorithms.RoundContext;
+import lab.network.ClusterWire.Plan;
+import lab.network.ClusterWire.Sample;
 
 @Component
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)

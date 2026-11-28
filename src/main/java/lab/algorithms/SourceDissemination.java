@@ -1,10 +1,8 @@
 package lab.algorithms;
 
-import lab.NodeDisseminationAlgorithm;
-
 import java.util.stream.IntStream;
 
-import static lab.RoundContext.SOURCE;
+import static lab.algorithms.RoundContext.SOURCE;
 
 abstract class SourceDissemination implements NodeDisseminationAlgorithm {
     abstract int groupSize(Parameters parameters);

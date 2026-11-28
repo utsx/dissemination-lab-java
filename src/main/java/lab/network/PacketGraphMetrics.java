@@ -1,4 +1,4 @@
-package lab;
+package lab.network;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -8,6 +8,8 @@ import io.prometheus.metrics.config.EscapingScheme;
 import io.prometheus.metrics.core.metrics.Gauge;
 import io.prometheus.metrics.expositionformats.PrometheusTextFormatWriter;
 import io.prometheus.metrics.model.registry.PrometheusRegistry;
+
+import lab.algorithms.RoundContext;
 
 /** Adapts the packet trace to the node and edge fields accepted by Grafana's Node Graph. */
 final class PacketGraphMetrics {

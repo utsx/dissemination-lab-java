@@ -1,6 +1,6 @@
-package lab;
+package lab.simulation;
 
-import static lab.Simulation.*;
+import static lab.simulation.Simulation.*;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -19,8 +19,11 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
+import lab.algorithms.AlgorithmCatalog;
+import lab.algorithms.DisseminationAlgorithm;
+
 @Component
-final class ExperimentCommand {
+public final class ExperimentCommand {
     private static final String SCENARIO_FIELDS = "nodes,loss,failed,source_crash";
     private static final String RUN_HEADER = SCENARIO_FIELDS + ",method,trial,seed,initially_failed,"
             + "surviving,informed,coverage,t50_ms,t95_ms,t100_ms,packets,lost_packets,"
@@ -62,7 +65,7 @@ final class ExperimentCommand {
         }
     }
 
-    int execute(String[] args) throws IOException {
+    public int execute(String[] args) throws IOException {
         if (Arrays.asList(args).contains("--help") || Arrays.asList(args).contains("-h")) {
             System.out.print("""
                     Usage: java -jar target/dissemination-lab-java-1.0.0.jar [OPTIONS]

@@ -1,12 +1,12 @@
-package lab;
+package lab.network;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import lab.ClusterCoordinator.ClusterRequest;
-import lab.ClusterCoordinator.ClusterResult;
+import lab.network.ClusterCoordinator.ClusterRequest;
+import lab.network.ClusterCoordinator.ClusterResult;
 
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;

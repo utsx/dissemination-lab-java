@@ -1,7 +1,9 @@
-package lab;
+package lab.simulation;
 
 import java.util.Arrays;
 import java.util.Random;
+
+import lab.algorithms.RoundContext;
 
 final class PacketNetwork {
     private final boolean[] alive;

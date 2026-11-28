@@ -1,4 +1,4 @@
-package lab;
+package lab.network;
 
 import io.swagger.v3.oas.models.media.StringSchema;
 import org.springdoc.core.customizers.OpenApiCustomizer;

@@ -1,13 +1,13 @@
-package lab;
+package lab.network;
 
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
-import lab.ClusterCoordinator.ClusterInfo;
-import lab.ClusterCoordinator.ClusterRequest;
-import lab.ClusterCoordinator.ClusterResult;
-import lab.ClusterSeries.SeriesStatus;
+import lab.network.ClusterCoordinator.ClusterInfo;
+import lab.network.ClusterCoordinator.ClusterRequest;
+import lab.network.ClusterCoordinator.ClusterResult;
+import lab.network.ClusterSeries.SeriesStatus;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;

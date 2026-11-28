@@ -33,7 +33,7 @@ services:
 
   node:
     <<: *simulator
-    entrypoint: ["java", "-cp", "/app/node.jar", "lab.ClusterWorker"]
+    entrypoint: ["java", "-cp", "/app/node.jar", "lab.network.ClusterWorker"]
     command: ["report", "9089"]
     environment:
       JAVA_TOOL_OPTIONS: -Xms4m -Xmx16m -Xss256k -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=8m

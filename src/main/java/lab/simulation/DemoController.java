@@ -1,4 +1,4 @@
-package lab;
+package lab.simulation;
 
 import java.time.Instant;
 import java.util.List;
@@ -13,8 +13,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import lab.Simulation.Config;
-import lab.Simulation.Scenario;
+import lab.algorithms.AlgorithmCatalog;
+import lab.algorithms.DisseminationAlgorithm;
+import lab.simulation.Simulation.Config;
+import lab.simulation.Simulation.Scenario;
 
 @RestController
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)

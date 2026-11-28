@@ -1,4 +1,4 @@
-package lab;
+package lab.algorithms;
 
 import java.util.stream.IntStream;
 

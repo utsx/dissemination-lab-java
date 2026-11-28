@@ -1,4 +1,4 @@
-package lab;
+package lab.algorithms;
 
 /** Protocol behavior in one JVM. A node knows only its own state and a list of peers. */
 public interface NodeDisseminationAlgorithm extends DisseminationAlgorithm {

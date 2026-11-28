@@ -1,4 +1,4 @@
-package lab;
+package lab.algorithms;
 
 import java.util.Comparator;
 import java.util.HashSet;
@@ -7,7 +7,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 @Component
-final class AlgorithmCatalog {
+public final class AlgorithmCatalog {
     // Keep existing exports and legends in their original order; extensions follow by ID.
     private static final List<String> BUILT_IN_ORDER =
             List.of("unicast", "multicast", "broadcast", "push", "push-fanout", "push-pull");
@@ -34,11 +34,11 @@ final class AlgorithmCatalog {
                 .toList();
     }
 
-    List<DisseminationAlgorithm> algorithms() {
+    public List<DisseminationAlgorithm> algorithms() {
         return algorithms;
     }
 
-    DisseminationAlgorithm find(String id) {
+    public DisseminationAlgorithm find(String id) {
         return algorithms.stream().filter(algorithm -> algorithm.id().equals(id)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("unknown method: " + id));
     }

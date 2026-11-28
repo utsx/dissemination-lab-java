@@ -1,4 +1,4 @@
-package lab;
+package lab.algorithms;
 
 /**
  * Spring discovers concrete implementations in lab.algorithms and its subpackages as beans.

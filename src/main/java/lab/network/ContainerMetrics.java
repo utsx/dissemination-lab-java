@@ -1,4 +1,4 @@
-package lab;
+package lab.network;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -17,7 +17,7 @@ import io.prometheus.metrics.core.metrics.Gauge;
 import io.prometheus.metrics.expositionformats.PrometheusTextFormatWriter;
 import io.prometheus.metrics.model.registry.PrometheusRegistry;
 
-import lab.ClusterCoordinator.ClusterResult;
+import lab.network.ClusterCoordinator.ClusterResult;
 
 /** Samples the cgroup v2 of each registered Docker worker from a read-only mount. */
 final class ContainerMetrics {

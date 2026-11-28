@@ -1,4 +1,4 @@
-package lab;
+package lab.simulation;
 
 import java.io.IOException;
 import java.util.List;
@@ -13,8 +13,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import lab.ExperimentCommand.Summary;
-import lab.Simulation.Scenario;
+import lab.algorithms.DisseminationAlgorithm;
+import lab.simulation.ExperimentCommand.Summary;
+import lab.simulation.Simulation.Scenario;
 
 @Component
 final class ExperimentMetrics {

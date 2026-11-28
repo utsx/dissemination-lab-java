@@ -1,4 +1,4 @@
-package lab;
+package lab.network;
 
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -8,10 +8,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
 
-import lab.ClusterCoordinator.ClusterResult;
-import lab.ClusterCoordinator.ClusterRequest;
-import lab.ClusterCoordinator.NodeResult;
-import lab.ClusterWire.Sample;
+import lab.algorithms.RoundContext;
+import lab.network.ClusterCoordinator.ClusterRequest;
+import lab.network.ClusterCoordinator.ClusterResult;
+import lab.network.ClusterCoordinator.NodeResult;
+import lab.network.ClusterWire.Sample;
 
 final class PacketGraphs {
     private static final int MAX_GRAPHS = 12;

@@ -1,11 +1,14 @@
-package lab;
+package lab.simulation;
 
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Random;
 import java.util.stream.IntStream;
 
-import static lab.RoundContext.SOURCE;
+import lab.algorithms.DisseminationAlgorithm;
+import lab.algorithms.RoundContext;
+
+import static lab.algorithms.RoundContext.SOURCE;
 
 final class Simulation {
     static final int[] THRESHOLDS = {50, 95, 100};

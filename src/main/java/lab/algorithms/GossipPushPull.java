@@ -1,7 +1,5 @@
 package lab.algorithms;
 
-import lab.NodeDisseminationAlgorithm;
-
 final class GossipPushPull implements NodeDisseminationAlgorithm {
     @Override
     public String id() {

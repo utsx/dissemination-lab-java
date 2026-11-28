@@ -1,7 +1,9 @@
-package lab;
+package lab.simulation;
 
 import java.util.List;
 import java.util.stream.IntStream;
+
+import lab.algorithms.DisseminationAlgorithm;
 
 final class Chart {
     private static final int LEFT = 80;

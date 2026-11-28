@@ -1,4 +1,4 @@
-package lab;
+package lab.network;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -19,12 +19,14 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
-import lab.ClusterWire.Drop;
-import lab.ClusterWire.Plan;
-import lab.ClusterWire.Sample;
-import lab.NodeDisseminationAlgorithm.NodeContext;
+import lab.algorithms.DisseminationAlgorithm;
+import lab.algorithms.NodeDisseminationAlgorithm.NodeContext;
+import lab.algorithms.NodeDisseminationAlgorithm;
+import lab.network.ClusterWire.Drop;
+import lab.network.ClusterWire.Plan;
+import lab.network.ClusterWire.Sample;
 
-import static lab.RoundContext.SOURCE;
+import static lab.algorithms.RoundContext.SOURCE;
 
 public final class ClusterWorker {
     private final DatagramSocket udp;

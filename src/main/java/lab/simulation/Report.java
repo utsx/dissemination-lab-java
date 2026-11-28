@@ -1,6 +1,6 @@
-package lab;
+package lab.simulation;
 
-import static lab.Simulation.*;
+import static lab.simulation.Simulation.*;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -13,6 +13,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
+
+import lab.algorithms.DisseminationAlgorithm;
 
 final class Report {
     static void write(Path output, Config config, int trials,

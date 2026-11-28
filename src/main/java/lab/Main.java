@@ -8,6 +8,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.annotation.FullyQualifiedAnnotationBeanNameGenerator;
 
+import lab.simulation.ExperimentCommand;
+
 @SpringBootApplication(proxyBeanMethods = false)
 public final class Main {
     public static void main(String[] args) throws IOException {

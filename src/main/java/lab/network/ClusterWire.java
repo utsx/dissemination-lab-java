@@ -1,4 +1,4 @@
-package lab;
+package lab.network;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;

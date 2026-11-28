@@ -35,7 +35,7 @@
 <main>
   <header>
     <h1>Граф передачи пакетов</h1>
-    <p>Стрелки показывают UDP-пакеты, пересланные ретранслятором. Цвет узла меняется в момент первого получения обновления.</p>
+    <p>Стрелки показывают связи между узлами, движущиеся точки — пересланные UDP-пакеты. Цвет узла меняется в момент первого получения обновления.</p>
     <nav><a href="/swagger-ui/index.html">Swagger UI</a><a href="/cluster.html">Сетевой стенд</a></nav>
   </header>
   <section>
@@ -54,8 +54,8 @@
     </div>
     <canvas id="graph" role="img" aria-label="Граф передач пакетов между Java-контейнерами"></canvas>
     <div class="legend">
-      <span><i class="swatch" style="--color:#087d67"></i>Обновление</span>
-      <span><i class="swatch" style="--color:#aa5a12"></i>Запрос</span>
+      <span><i class="swatch" style="--color:#00b694"></i>Пакет обновления</span>
+      <span><i class="swatch" style="--color:#ed9526"></i>Пакет запроса</span>
       <span><i class="swatch" style="--color:#248d76"></i>Получил обновление</span>
       <span><i class="swatch" style="--color:#a1b2b7"></i>Ожидает обновление</span>
       <span><i class="swatch" style="--color:#be5c48"></i>Недоступен</span>

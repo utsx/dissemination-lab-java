@@ -33,6 +33,11 @@ final class ClusterController {
         return cluster.metrics();
     }
 
+    @GetMapping(value = "/container-metrics", produces = "text/plain;version=0.0.4;charset=utf-8")
+    byte[] containerMetrics() throws IOException {
+        return cluster.containerMetrics();
+    }
+
     @PostMapping("/api/cluster/runs")
     ClusterResult run(@RequestParam(defaultValue = "push-fanout") String method,
                       @RequestParam(defaultValue = "120") int nodes,

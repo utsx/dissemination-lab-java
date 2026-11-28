@@ -7,12 +7,12 @@
     "UDP"
   ],
   "schemaVersion": 41,
-  "version": 1,
+  "version": 3,
   "editable": false,
   "timezone": "browser",
   "refresh": "10s",
   "time": {
-    "from": "now-1h",
+    "from": "now-5m",
     "to": "now"
   },
   "links": [
@@ -79,6 +79,247 @@
       }
     },
     {
+      "id": 6,
+      "title": "CPU и память Java-контейнеров",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "description": "Данные Linux cgroup v2. Слева CPU как доля одного логического ядра. Справа рабочий набор памяти. Фильтр выбирает один контейнер, несколько или все.",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "irate(dissemination_container_cpu_usage_seconds_total{container=~\"${container:regex}\"}[2s])",
+          "refId": "A",
+          "legendFormat": "{{container}} · CPU",
+          "instant": false,
+          "range": true,
+          "interval": "500ms"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_container_memory_working_set_bytes{container=~\"${container:regex}\"}",
+          "refId": "B",
+          "legendFormat": "{{container}} · RAM",
+          "instant": false,
+          "range": true,
+          "interval": "500ms"
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisPlacement": "left",
+            "axisLabel": "CPU · одно ядро",
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Память"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "title": "Ресурсы контейнеров за последний прогон",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "description": "CPU усреднён между стартовым и финальным снимками. Память — максимум по снятым значениям. Снимки сохраняют короткий прогон, даже если он завершился между опросами Prometheus.",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (container, method) (dissemination_container_last_run_cpu_ratio{container=~\"${container:regex}\"})",
+          "refId": "A",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (container, method) (dissemination_container_last_run_peak_memory_bytes{container=~\"${container:regex}\"})",
+          "refId": "B",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (container, method) (dissemination_container_last_run_samples{container=~\"${container:regex}\"})",
+          "refId": "C",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "instance": true,
+              "job": true
+            },
+            "indexByName": {
+              "container": 0,
+              "method": 1,
+              "Value #A": 2,
+              "Value #B": 3,
+              "Value #C": 4
+            },
+            "renameByName": {
+              "container": "Контейнер",
+              "method": "Алгоритм",
+              "Value #A": "CPU, среднее",
+              "Value #B": "Память, максимум",
+              "Value #C": "Снимки"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "CPU, среднее",
+            "desc": true
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU, среднее"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Память, максимум"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Снимки"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": 2,
       "title": "Итоговый охват",
       "description": "Доля выживших узлов с обновлением.",
@@ -89,7 +330,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 26,
         "w": 12,
         "h": 10
       },
@@ -140,7 +381,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 4,
+        "y": 26,
         "w": 12,
         "h": 10
       },
@@ -202,7 +443,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 36,
         "w": 12,
         "h": 10
       },
@@ -264,7 +505,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 14,
+        "y": 36,
         "w": 12,
         "h": 10
       },
@@ -303,5 +544,39 @@
         "overrides": []
       }
     }
-  ]
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "name": "container",
+        "label": "Java-контейнер",
+        "description": "Первые 12 символов Docker ID. Можно выбрать несколько JVM или все.",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "dissemination-prometheus"
+        },
+        "definition": "label_values(dissemination_container_memory_working_set_bytes, container)",
+        "query": {
+          "query": "label_values(dissemination_container_memory_working_set_bytes, container)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "refresh": 1,
+        "sort": 1,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "options": []
+      }
+    ]
+  }
 }

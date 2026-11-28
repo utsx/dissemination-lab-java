@@ -1,0 +1,168 @@
+package lab;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+import io.prometheus.metrics.config.EscapingScheme;
+import io.prometheus.metrics.core.metrics.Counter;
+import io.prometheus.metrics.core.metrics.Gauge;
+import io.prometheus.metrics.expositionformats.PrometheusTextFormatWriter;
+import io.prometheus.metrics.model.registry.PrometheusRegistry;
+
+/** Samples the cgroup v2 of each registered Docker worker from a read-only mount. */
+final class ContainerMetrics {
+    private static final Pattern CONTAINER_DIRECTORY = Pattern.compile("(?:docker-)?([a-f0-9]{64})(?:\\.scope)?");
+    private static final Pattern SHORT_ID = Pattern.compile("[a-f0-9]{12}");
+
+    private final Path root;
+    private volatile Map<String, Path> directories = Map.of();
+    private volatile Map<String, RunUsage> latest = Map.of();
+
+    ContainerMetrics(String cgroupRoot) {
+        root = cgroupRoot.isBlank() ? null : Path.of(cgroupRoot);
+    }
+
+    boolean enabled() {
+        return root != null;
+    }
+
+    RunTracker track(Collection<String> containers) {
+        return new RunTracker(containers);
+    }
+
+    byte[] expose(Collection<String> containers) throws IOException {
+        var registry = new PrometheusRegistry();
+        var cpu = Counter.builder().name("dissemination_container_cpu_usage_seconds_total")
+                .help("Cumulative CPU time charged to this Docker container")
+                .labelNames("container").register(registry);
+        var memory = gauge(registry, "memory_working_set_bytes", "Container memory excluding inactive file cache", "container");
+        var runCpu = gauge(registry, "last_run_cpu_ratio", "Mean CPU use between the first and final samples of the last run",
+                "container", "method");
+        var runPeak = gauge(registry, "last_run_peak_memory_bytes", "Highest working set observed during the last run",
+                "container", "method");
+        var runSamples = gauge(registry, "last_run_samples", "Number of resource snapshots during the last run",
+                "container", "method");
+
+        snapshot(containers).forEach((id, sample) -> {
+            cpu.labelValues(id).inc(sample.cpuMicros() / 1_000_000.0);
+            memory.labelValues(id).set(sample.memoryBytes());
+        });
+        latest.forEach((id, sample) -> {
+            if (containers.contains(id)) {
+                runCpu.labelValues(id, sample.method()).set(sample.cpuRatio());
+                runPeak.labelValues(id, sample.method()).set(sample.peakMemoryBytes());
+                runSamples.labelValues(id, sample.method()).set(sample.samples());
+            }
+        });
+        var out = new ByteArrayOutputStream();
+        PrometheusTextFormatWriter.create().write(out, registry.scrape(), EscapingScheme.DEFAULT);
+        return out.toByteArray();
+    }
+
+    private static Gauge gauge(PrometheusRegistry registry, String name, String help, String... labels) {
+        return Gauge.builder().name("dissemination_container_" + name).help(help).labelNames(labels).register(registry);
+    }
+
+    private Map<String, Sample> snapshot(Collection<String> containers) {
+        if (!enabled()) {
+            return Map.of();
+        }
+        var paths = directories;
+        var samples = new HashMap<String, Sample>();
+        for (String id : containers) {
+            if (SHORT_ID.matcher(id).matches() && !paths.containsKey(id)) {
+                paths = findDirectories();
+                directories = paths;
+                break;
+            }
+        }
+        for (String id : containers) {
+            Path path = paths.get(id);
+            if (path == null) {
+                continue;
+            }
+            try {
+                long cpu = stat(path.resolve("cpu.stat"), "usage_usec");
+                long memory = Long.parseLong(Files.readString(path.resolve("memory.current")).strip());
+                long inactive = stat(path.resolve("memory.stat"), "inactive_file");
+                samples.put(id, new Sample(System.nanoTime(), cpu, Math.max(0, memory - inactive)));
+            } catch (IOException | NumberFormatException ignored) {
+                // The cgroup may disappear when Docker stops a worker.
+            }
+        }
+        return samples;
+    }
+
+    private Map<String, Path> findDirectories() {
+        var found = new HashMap<String, Path>();
+        scan(root.resolve("docker"), found);
+        scan(root.resolve("system.slice"), found);
+        return Map.copyOf(found);
+    }
+
+    private static void scan(Path parent, Map<String, Path> found) {
+        try (var children = Files.newDirectoryStream(parent)) {
+            for (Path child : children) {
+                var match = CONTAINER_DIRECTORY.matcher(child.getFileName().toString());
+                if (match.matches()) {
+                    found.put(match.group(1).substring(0, 12), child);
+                }
+            }
+        } catch (IOException ignored) {
+            // Docker uses one of these layouts, depending on its cgroup driver.
+        }
+    }
+
+    private static long stat(Path path, String key) throws IOException {
+        String prefix = key + " ";
+        for (String line : Files.readAllLines(path)) {
+            if (line.startsWith(prefix)) {
+                return Long.parseLong(line.substring(prefix.length()).strip());
+            }
+        }
+        throw new IOException("Missing " + key + " in " + path);
+    }
+
+    final class RunTracker {
+        private final Collection<String> containers;
+        private final Map<String, Range> ranges = new HashMap<>();
+
+        RunTracker(Collection<String> containers) {
+            this.containers = containers;
+        }
+
+        void observe() {
+            snapshot(containers).forEach((id, sample) -> ranges.compute(id, (key, range) ->
+                    range == null ? new Range(sample, sample, sample.memoryBytes(), 1) : range.append(sample)));
+        }
+
+        void finish(String method) {
+            observe();
+            var result = new HashMap<String, RunUsage>();
+            ranges.forEach((id, range) -> {
+                long cpu = range.last().cpuMicros() - range.first().cpuMicros();
+                long duration = range.last().timeNanos() - range.first().timeNanos();
+                if (cpu >= 0 && duration > 0) {
+                    result.put(id, new RunUsage(method, cpu * 1_000.0 / duration, range.peakMemoryBytes(), range.samples()));
+                }
+            });
+            latest = Map.copyOf(result);
+        }
+    }
+
+    private record Sample(long timeNanos, long cpuMicros, long memoryBytes) {}
+
+    private record Range(Sample first, Sample last, long peakMemoryBytes, int samples) {
+        Range append(Sample sample) {
+            return new Range(first, sample, Math.max(peakMemoryBytes, sample.memoryBytes()), samples + 1);
+        }
+    }
+
+    private record RunUsage(String method, double cpuRatio, long peakMemoryBytes, int samples) {}
+}

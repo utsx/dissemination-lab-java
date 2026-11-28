@@ -16,3 +16,10 @@ scrape_configs:
     metrics_path: /cluster-metrics
     static_configs:
       - targets: ["report:8080"]
+
+  - job_name: dissemination-containers
+    metrics_path: /container-metrics
+    scrape_interval: 500ms
+    scrape_timeout: 400ms
+    static_configs:
+      - targets: ["report:8080"]

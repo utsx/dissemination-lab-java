@@ -42,8 +42,10 @@ final class ClusterCoordinator {
     private static final int CONTROL_TIMEOUT_MS = 3_000;
     private static final int START_LEAD_MS = 350;
     private static final int POLL_MS = 100;
+    private static final int RESOURCE_SAMPLE_LEAD_MS = 60;
     private final AlgorithmCatalog algorithms;
     private final int port;
+    private final ContainerMetrics containerMetrics;
     private final ConcurrentHashMap<String, Peer> registered = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, ClusterResult> latest = new ConcurrentHashMap<>();
     private final ExecutorService tasks = Executors.newVirtualThreadPerTaskExecutor();
@@ -52,9 +54,11 @@ final class ClusterCoordinator {
     private ServerSocket server;
     private ClusterRelay relay;
 
-    ClusterCoordinator(AlgorithmCatalog algorithms, @Value("${dissemination.cluster.port:0}") int port) {
+    ClusterCoordinator(AlgorithmCatalog algorithms, @Value("${dissemination.cluster.port:0}") int port,
+                       @Value("${dissemination.cluster.cgroups:}") String cgroups) {
         this.algorithms = algorithms;
         this.port = port;
+        this.containerMetrics = new ContainerMetrics(cgroups);
     }
 
     @PostConstruct
@@ -171,12 +175,18 @@ final class ClusterCoordinator {
             long start = System.currentTimeMillis() + START_LEAD_MS;
             requireReady(exchange(peers, (peer, index) -> peer.start(start)));
 
+            var resources = containerMetrics.track(peers.stream().map(Peer::name).toList());
+            if (containerMetrics.enabled()) {
+                Thread.sleep(Math.max(0, start - RESOURCE_SAMPLE_LEAD_MS - System.currentTimeMillis()));
+                resources.observe();
+            }
             long deadline = start + request.timeoutMillis();
             Thread.sleep(Math.max(0, start - System.currentTimeMillis()));
             int surviving = surviving(request);
             while (System.currentTimeMillis() < deadline) {
                 Thread.sleep(Math.min(POLL_MS, Math.max(0, deadline - System.currentTimeMillis())));
                 var samples = exchange(peers, (peer, index) -> peer.sample(ClusterWire.STATUS));
+                resources.observe();
                 if (informedCount(samples, failures, request.sourceCrash()) == surviving) {
                     break;
                 }
@@ -185,6 +195,7 @@ final class ClusterCoordinator {
             long elapsed = Math.min(request.timeoutMillis(), Math.max(0, System.currentTimeMillis() - start));
             var samples = exchange(peers, (peer, index) -> peer.sample(ClusterWire.STOP));
             stopped = true;
+            resources.finish(request.method());
             var result = result(runId, request, peers, failures, samples, start, elapsed, surviving, transport.forwarded().get());
             latest.put(request.method(), result);
             return result;
@@ -205,6 +216,10 @@ final class ClusterCoordinator {
 
     byte[] metrics() throws IOException {
         return ClusterMetrics.expose(registered.size(), running.get(), latest.values());
+    }
+
+    byte[] containerMetrics() throws IOException {
+        return containerMetrics.expose(List.copyOf(registered.keySet()));
     }
 
     private void validate(ClusterRequest request) {

@@ -21,6 +21,7 @@ services:
     environment:
       SPRING_WEB_RESOURCES_STATIC_LOCATIONS: classpath:/static/,file:/results/
       DISSEMINATION_CLUSTER_PORT: 9089
+      DISSEMINATION_CLUSTER_CGROUPS: /host/cgroups
     depends_on:
       experiment:
         condition: service_completed_successfully
@@ -28,6 +29,7 @@ services:
       - "127.0.0.1:${REPORT_PORT:-8765}:8080"
     volumes:
       - results:/results:ro
+      - /sys/fs/cgroup:/host/cgroups:ro
 
   node:
     <<: *simulator
@@ -87,7 +89,7 @@ services:
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/dissemination.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/network.json
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     volumes:

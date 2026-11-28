@@ -24,6 +24,7 @@ async function refresh() {
     const status = await response.json();
     registered = status.registered;
     busy = status.running;
+    form.elements.nodes.max = String(registered);
     clusterState.textContent = "Подключено Java-приложений: " + format.format(registered);
     if (method.options.length === 0) {
       for (const id of status.methods) method.add(new Option(id, id));

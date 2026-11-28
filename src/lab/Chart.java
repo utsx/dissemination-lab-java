@@ -1,7 +1,5 @@
 package lab;
 
-import static lab.Simulation.Method;
-
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -10,10 +8,11 @@ final class Chart {
     private static final int RIGHT = 818;
     private static final int TOP = 43;
     private static final int BOTTOM = 266;
+    private static final int LEGEND_COLUMNS = 6;
 
     record Point(double x, double y) {}
 
-    record Series(Method method, List<Point> points) {}
+    record Series(DisseminationAlgorithm method, List<Point> points) {}
 
     static String render(String title, List<Series> series, String xLabel, String yLabel,
                          double yMin, double yMax, boolean step, int fanout) {
@@ -22,12 +21,13 @@ final class Chart {
         double xMax = domain.getLast();
         var xAxis = new Axis(xMin, xMax, LEFT, RIGHT);
         var yAxis = new Axis(yMin, yMax, BOTTOM, TOP);
+        int height = 360 + ((series.size() - 1) / LEGEND_COLUMNS) * 22;
         var svg = new StringBuilder("""
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 360" role="img">
-                <title>%s</title><rect width="850" height="360" fill="white"/>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 %d" role="img">
+                <title>%s</title><rect width="850" height="%d" fill="white"/>
                 <g fill="#202d3b" font-family="Arial, sans-serif" font-size="14">
                 <text x="80" y="24" font-size="18" font-weight="bold">%s</text>
-                """.formatted(title, title));
+                """.formatted(height, title, height, title));
 
         for (double value : ticks(yMin, yMax, 5)) {
             double y = yAxis.project(value);
@@ -48,8 +48,9 @@ final class Chart {
 
         int legend = 0;
         for (Series line : series) {
-            String color = color(line.method());
-            String dash = dash(line.method());
+            String id = line.method().id();
+            String color = color(id);
+            String dash = dash(id);
             var path = new StringBuilder();
             boolean connected = false;
             for (Point point : line.points()) {
@@ -76,9 +77,12 @@ final class Chart {
             if (!path.isEmpty()) {
                 line(svg, path.toString(), color, dash);
             }
-            int lx = 65 + legend++ * 126;
-            line(svg, "M" + lx + " 340h23", color, dash);
-            text(svg, lx + 29, 345, "start", line.method().label(fanout).replace("Gossip ", ""));
+            int legendX = 65 + (legend % LEGEND_COLUMNS) * 126;
+            int legendY = 340 + (legend / LEGEND_COLUMNS) * 22;
+            line(svg, "M" + legendX + " " + legendY + "h23", color, dash);
+            String label = line.method().label(fanout).replace("Gossip ", "");
+            text(svg, legendX + 29, legendY + 5, "start", Report.escape(label));
+            legend++;
         }
         return svg.append("</g></svg>\n").toString();
     }
@@ -103,25 +107,27 @@ final class Chart {
         return Math.round(value * 100) / 100.0;
     }
 
-    private static String color(Method method) {
-        return switch (method) {
-            case UNICAST -> "#475569";
-            case MULTICAST -> "#7555a5";
-            case BROADCAST -> "#af4d0b";
-            case PUSH -> "#1e5ca8";
-            case PUSH_FANOUT -> "#087d67";
-            case PUSH_PULL -> "#a23766";
+    private static String color(String id) {
+        return switch (id) {
+            case "unicast" -> "#475569";
+            case "multicast" -> "#7555a5";
+            case "broadcast" -> "#af4d0b";
+            case "push" -> "#1e5ca8";
+            case "push-fanout" -> "#087d67";
+            case "push-pull" -> "#a23766";
+            default -> "hsl(" + Math.floorMod(id.hashCode(), 360) + ", 62%, 36%)";
         };
     }
 
-    private static String dash(Method method) {
-        return switch (method) {
-            case UNICAST -> "9 5";
-            case MULTICAST -> "4 4";
-            case BROADCAST -> "12 4 2 4";
-            case PUSH -> "7 3";
-            case PUSH_FANOUT -> "none";
-            case PUSH_PULL -> "2 3";
+    private static String dash(String id) {
+        return switch (id) {
+            case "unicast" -> "9 5";
+            case "multicast" -> "4 4";
+            case "broadcast" -> "12 4 2 4";
+            case "push" -> "7 3";
+            case "push-fanout" -> "none";
+            case "push-pull" -> "2 3";
+            default -> "none";
         };
     }
 

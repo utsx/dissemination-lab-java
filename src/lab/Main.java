@@ -50,6 +50,7 @@ public final class Main {
     }
 
     public static void main(String[] args) throws IOException {
+        List<DisseminationAlgorithm> algorithms = AlgorithmCatalog.discover();
         if (Arrays.asList(args).contains("--help") || Arrays.asList(args).contains("-h")) {
             System.out.print("""
                     Usage: java --source 25 src/lab/Main.java [OPTIONS]
@@ -57,7 +58,7 @@ public final class Main {
                       --loss P ...            packet loss probabilities (default: 0 0.1 0.3 0.5)
                       --failed F ...          fractions of initially failed nodes (default: 0 0.1 0.3)
                       --source-crash ROUND    add a series with source crash; 0 disables it (default: 0)
-                      --methods ID ...        unicast multicast broadcast push push-fanout push-pull
+                      --methods ID ...        %s
                       --trials COUNT          repeats per method and scenario (default: 50)
                       --seed SEED             first signed 64-bit seed (default: 20261112)
                       --rounds COUNT          observation horizon (default: 600)
@@ -65,29 +66,30 @@ public final class Main {
                       --group-size COUNT      multicast group size (default: 32)
                       --fanout COUNT          contacts per sender for push-fanout (default: 3)
                       --out DIRECTORY         destination for CSV, HTML and SVGs (default: results)
-                    """);
+                    """.formatted(algorithms.stream().map(DisseminationAlgorithm::id)
+                    .collect(Collectors.joining(" "))));
             return;
         }
 
         Options options;
         try {
-            options = Options.parse(args);
+            options = Options.parse(args, algorithms);
         } catch (IllegalArgumentException exception) {
             System.err.println(exception.getMessage());
             System.err.println("Use --help for supported options.");
             System.exit(2);
             return;
         }
-        runExperiment(options);
+        runExperiment(options, algorithms);
     }
 
-    private static void runExperiment(Options options) throws IOException {
+    private static void runExperiment(Options options, List<DisseminationAlgorithm> algorithms) throws IOException {
         Path output = options.output();
         Config config = options.config();
         List<Scenario> scenarios = options.scenarios();
         Files.createDirectories(output);
 
-        Map<Scenario, Map<Method, Summary>> summaries = new LinkedHashMap<>();
+        Map<Scenario, Map<DisseminationAlgorithm, Summary>> summaries = new LinkedHashMap<>();
         try (var runsFile = Files.newBufferedWriter(output.resolve("runs.csv"));
              var summaryFile = Files.newBufferedWriter(output.resolve("summary.csv"));
              var curvesFile = Files.newBufferedWriter(output.resolve("curves.csv"))) {
@@ -95,10 +97,10 @@ public final class Main {
             line(summaryFile, SUMMARY_HEADER);
             line(curvesFile, CURVES_HEADER);
             for (Scenario scenario : scenarios) {
-                Map<Method, Summary> methods = new LinkedHashMap<>();
+                Map<DisseminationAlgorithm, Summary> methods = new LinkedHashMap<>();
                 summaries.put(scenario, methods);
-                for (Method method : options.methods()) {
-                    String prefix = scenario.csv() + "," + method.id;
+                for (DisseminationAlgorithm method : options.methods()) {
+                    String prefix = scenario.csv() + "," + method.id();
                     var runs = new ArrayList<Run>(options.trials());
                     for (int trial = 0; trial < options.trials(); trial++) {
                         long seed = options.seed() + trial;
@@ -119,7 +121,7 @@ public final class Main {
         }
         writeConfig(options, scenarios);
         long cases = (long) scenarios.size() * options.methods().size();
-        Report.write(output, config, options.trials(), summaries);
+        Report.write(output, config, options.trials(), summaries, algorithms);
         System.out.printf("%d runs, %d method–scenario combinations → %s%n",
                 cases * options.trials(), cases, output);
     }
@@ -139,8 +141,9 @@ public final class Main {
                 row.append(hit * config.roundMs());
             }
         }
-        return row.append(',').append(run.packets()).append(',').append(run.lostPackets())
-                .append(',').append(run.deadRecipientPackets()).append(',').append(run.sourceSends()).toString();
+        var traffic = run.traffic();
+        return row.append(',').append(traffic.packets()).append(',').append(traffic.lostPackets())
+                .append(',').append(traffic.deadRecipientPackets()).append(',').append(traffic.sourceSends()).toString();
     }
 
     private static Summary summarize(List<Run> runs, Scenario scenario, Config config) {
@@ -169,9 +172,9 @@ public final class Main {
         var curve = new double[counts.length];
         double denominator = (double) scenario.surviving() * runs.size();
         Arrays.setAll(curve, round -> counts[round] / denominator);
-        return new Summary(thresholds, curve[curve.length - 1], mean(runs, Run::packets),
-                mean(runs, Run::lostPackets), mean(runs, Run::deadRecipientPackets),
-                mean(runs, Run::sourceSends), curve);
+        return new Summary(thresholds, curve[curve.length - 1], mean(runs, run -> run.traffic().packets()),
+                mean(runs, run -> run.traffic().lostPackets()), mean(runs, run -> run.traffic().deadRecipientPackets()),
+                mean(runs, run -> run.traffic().sourceSends()), curve);
     }
 
     private static double mean(List<Run> runs, ToLongFunction<Run> metric) {
@@ -184,7 +187,7 @@ public final class Main {
 
     private static void writeConfig(Options options, List<Scenario> scenarios) throws IOException {
         Config config = options.config();
-        String methods = options.methods().stream().map(method -> "\"" + method.id + "\"")
+        String methods = options.methods().stream().map(method -> "\"" + method.id() + "\"")
                 .collect(Collectors.joining(", "));
         String scenarioList = scenarios.stream().map(scenario ->
                 """
@@ -210,9 +213,9 @@ public final class Main {
     }
 
     private record Options(List<Integer> nodes, List<Double> loss, List<Double> failed,
-                           int sourceCrash, List<Method> methods, int trials, long seed,
+                           int sourceCrash, List<DisseminationAlgorithm> methods, int trials, long seed,
                            Config config, Path output) {
-        static Options parse(String[] args) {
+        static Options parse(String[] args, List<DisseminationAlgorithm> algorithms) {
             Map<String, List<String>> values = new LinkedHashMap<>();
             int cursor = 0;
             while (cursor < args.length) {
@@ -232,7 +235,7 @@ public final class Main {
                     list(values, "--loss", Options::probability, List.of(0.0, 0.1, 0.3, 0.5)),
                     list(values, "--failed", Options::probability, List.of(0.0, 0.1, 0.3)),
                     one(values, "--source-crash", Integer::parseInt, 0),
-                    list(values, "--methods", Method::parse, List.of(Method.values())),
+                    list(values, "--methods", id -> AlgorithmCatalog.find(algorithms, id), algorithms),
                     one(values, "--trials", Integer::parseInt, 50),
                     one(values, "--seed", Long::parseLong, 20261112L),
                     new Config(one(values, "--rounds", Integer::parseInt, 600),

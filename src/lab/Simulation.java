@@ -3,40 +3,13 @@ package lab;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Random;
+import java.util.stream.IntStream;
+
+import static lab.RoundContext.SOURCE;
 
 final class Simulation {
     static final int[] THRESHOLDS = {50, 95, 100};
     static final int UNREACHED = -1;
-
-    enum Method {
-        UNICAST("unicast", "Single cast"),
-        MULTICAST("multicast", "Multicast"),
-        BROADCAST("broadcast", "Broadcast"),
-        PUSH("push", "Gossip push ×1"),
-        PUSH_FANOUT("push-fanout", "Gossip push ×k"),
-        PUSH_PULL("push-pull", "Gossip push–pull");
-
-        final String id;
-        private final String label;
-
-        Method(String id, String label) {
-            this.id = id;
-            this.label = label;
-        }
-
-        String label(int fanout) {
-            return label.replace("×k", "×" + fanout);
-        }
-
-        static Method parse(String id) {
-            for (Method method : values()) {
-                if (method.id.equals(id)) {
-                    return method;
-                }
-            }
-            throw new IllegalArgumentException("unknown method: " + id);
-        }
-    }
 
     record Scenario(int nodes, double loss, double failed, int sourceCrash) {
         int initiallyFailed() {
@@ -54,29 +27,16 @@ final class Simulation {
 
     record Config(int rounds, double roundMs, int groupSize, int fanout) {}
 
-    record Run(int informed, int[] hitRounds, int[] history, long packets,
-               long lostPackets, long deadRecipientPackets, long sourceSends) {}
+    record Run(int informed, int[] hitRounds, int[] history, PacketNetwork.Traffic traffic) {}
 
-    static Run simulate(Method method, Scenario scenario, Config config, long seed) {
+    static Run simulate(DisseminationAlgorithm algorithm, Scenario scenario, Config config, long seed) {
         int nodes = scenario.nodes();
-        var failedRandom = new Random(seed);
-        var peerRandom = new Random(seed ^ 0x6A09E667L);
-        var packetRandom = new Random(seed ^ 0xBB67AE85L);
-        int[] peers = new int[nodes - 1];
-        Arrays.setAll(peers, index -> index);
+        var network = new PacketNetwork(nodes, scenario.loss(), new Random(seed ^ 0xBB67AE85L));
+        failInitialNodes(network, scenario.initiallyFailed(), new Random(seed));
 
-        var network = new Network(nodes, scenario.loss(), packetRandom);
-        int failedCount = scenario.initiallyFailed();
-        for (int index = 0; index < failedCount; index++) {
-            int pick = index + failedRandom.nextInt(peers.length - index);
-            swap(peers, index, pick);
-            network.alive[peers[index] + 1] = false;
-        }
-        Arrays.setAll(peers, index -> index);
-
-        var known = new BitSet(nodes);
-        known.set(0);
-        var received = new BitSet(nodes);
+        var state = new RoundState(network, new Random(seed ^ 0x6A09E667L));
+        var parameters = new DisseminationAlgorithm.Parameters(nodes, config.groupSize(), config.fanout());
+        var action = algorithm.start(parameters);
         int surviving = scenario.surviving();
         int informed = scenario.sourceCrash() == 0 ? 1 : 0;
         int[] history = new int[config.rounds() + 1];
@@ -85,107 +45,39 @@ final class Simulation {
         Arrays.fill(hits, UNREACHED);
         updateHits(hits, 0, informed, surviving);
 
-        int groupSize = switch (method) {
-            case UNICAST -> 1;
-            case MULTICAST -> config.groupSize();
-            case BROADCAST -> nodes - 1;
-            default -> 0;
-        };
-        int fanout = method == Method.PUSH_FANOUT ? Math.min(config.fanout(), nodes - 1) : 1;
-        int[] choices = new int[fanout];
-        int[] replyFrom = method == Method.PUSH_PULL ? new int[nodes] : null;
-        int[] replyTo = method == Method.PUSH_PULL ? new int[nodes] : null;
-
         int round = 1;
         for (; round <= config.rounds() && informed < surviving; round++) {
             if (round == scenario.sourceCrash()) {
-                network.alive[0] = false;
+                network.fail(SOURCE);
             }
-            received.clear();
-            if (groupSize > 0) {
-                long start = 1L + (round - 1L) * groupSize;
-                if (start >= nodes || !network.alive[0]) {
-                    break;
-                }
-                network.sourceSends++;
-                int end = (int) Math.min(start + groupSize, nodes);
-                for (int target = (int) start; target < end; target++) {
-                    if (network.deliver(target)) {
-                        received.set(target);
-                    }
-                }
-            } else if (method == Method.PUSH_PULL) {
-                pushPull(network, known, received, peerRandom, replyFrom, replyTo);
-            } else {
-                push(network, known, received, peerRandom, peers, choices);
-            }
-
-            received.andNot(known);
-            informed += received.cardinality();
-            known.or(received);
+            state.begin(round);
+            boolean continues = action.execute(state);
+            informed += state.commitDeliveries();
             history[round] = informed;
             updateHits(hits, round, informed, surviving);
+            if (!continues) {
+                round++;
+                break;
+            }
         }
 
         Arrays.fill(history, round, history.length, informed);
-        return new Run(informed, hits, history, network.packets, network.lost,
-                network.dead, network.sourceSends);
+        return new Run(informed, hits, history, network.traffic());
     }
 
-    private static void push(Network net, BitSet known, BitSet received, Random random,
-                             int[] peers, int[] choices) {
-        for (int sender = known.nextSetBit(0); sender >= 0; sender = known.nextSetBit(sender + 1)) {
-            if (!net.alive[sender]) {
-                continue;
-            }
-            // A partial Fisher–Yates shuffle samples distinct peers without replacement.
-            for (int index = 0; index < choices.length; index++) {
-                int pick = index + random.nextInt(peers.length - index);
-                choices[index] = pick;
-                swap(peers, index, pick);
-                int target = excludeSender(peers[index], sender);
-                if (net.send(sender, target)) {
-                    received.set(target);
-                }
-            }
-            for (int index = choices.length - 1; index >= 0; index--) {
-                swap(peers, index, choices[index]);
-            }
+    private static void failInitialNodes(PacketNetwork network, int count, Random random) {
+        if (count == 0) {
+            return;
         }
-    }
-
-    private static void pushPull(Network net, BitSet known, BitSet received, Random random,
-                                 int[] replyFrom, int[] replyTo) {
-        int replyCount = 0;
-        for (int caller = 0; caller < net.alive.length; caller++) {
-            if (!net.alive[caller]) {
-                continue;
-            }
-            int target = excludeSender(random.nextInt(net.alive.length - 1), caller);
-            if (net.send(caller, target)) {
-                if (known.get(caller)) {
-                    received.set(target);
-                } else if (known.get(target)) {
-                    replyFrom[replyCount] = target;
-                    replyTo[replyCount++] = caller;
-                }
-            }
+        int[] peers = new int[network.nodes() - 1];
+        Arrays.setAll(peers, index -> index + 1);
+        for (int index = 0; index < count; index++) {
+            int pick = index + random.nextInt(peers.length - index);
+            int failed = peers[pick];
+            peers[pick] = peers[index];
+            peers[index] = failed;
+            network.fail(failed);
         }
-        for (int index = 0; index < replyCount; index++) {
-            if (net.send(replyFrom[index], replyTo[index])) {
-                received.set(replyTo[index]);
-            }
-        }
-    }
-
-    private static int excludeSender(int index, int sender) {
-        return index < sender ? index : index + 1;
-    }
-
-    private static void swap(int[] items, int first, int second) {
-        int item = items[first];
-        items[first] = items[second];
-        items[second] = item;
     }
 
     private static void updateHits(int[] hits, int round, int informed, int surviving) {
@@ -196,40 +88,96 @@ final class Simulation {
         }
     }
 
-    private static final class Network {
-        final boolean[] alive;
-        final double loss;
-        final Random random;
-        long packets;
-        long lost;
-        long dead;
-        long sourceSends;
+    private static final class RoundState implements RoundContext {
+        private final PacketNetwork network;
+        private final Random peerRandom;
+        private final BitSet known;
+        private final BitSet received;
+        private int round;
 
-        Network(int nodes, double loss, Random random) {
-            this.alive = new boolean[nodes];
-            Arrays.fill(alive, true);
-            this.loss = loss;
-            this.random = random;
+        private RoundState(PacketNetwork network, Random peerRandom) {
+            this.network = network;
+            this.peerRandom = peerRandom;
+            known = new BitSet(network.nodes());
+            known.set(SOURCE);
+            received = new BitSet(network.nodes());
         }
 
-        boolean send(int sender, int target) {
-            if (sender == 0) {
-                sourceSends++;
-            }
-            return deliver(target);
+        void begin(int round) {
+            this.round = round;
+            received.clear();
         }
 
-        boolean deliver(int target) {
-            packets++;
-            if (random.nextDouble() < loss) {
-                lost++;
+        int commitDeliveries() {
+            received.andNot(known);
+            int newlyInformed = received.cardinality();
+            known.or(received);
+            return newlyInformed;
+        }
+
+        @Override
+        public int number() {
+            return round;
+        }
+
+        @Override
+        public int nodes() {
+            return network.nodes();
+        }
+
+        @Override
+        public boolean isAlive(int node) {
+            return network.isAlive(node);
+        }
+
+        @Override
+        public boolean hasUpdate(int node) {
+            return known.get(node);
+        }
+
+        @Override
+        public int nextInformed(int fromInclusive) {
+            return known.nextSetBit(fromInclusive);
+        }
+
+        @Override
+        public int randomIndex(int bound) {
+            return peerRandom.nextInt(bound);
+        }
+
+        @Override
+        public boolean sendUpdate(int sender, int recipient) {
+            if (!hasUpdate(sender) || !sendPacket(sender, recipient)) {
                 return false;
             }
-            if (!alive[target]) {
-                dead++;
-                return false;
-            }
+            received.set(recipient);
             return true;
+        }
+
+        @Override
+        public boolean sendRequest(int sender, int recipient) {
+            return sendPacket(sender, recipient);
+        }
+
+        private boolean sendPacket(int sender, int recipient) {
+            if (!isAlive(sender)) {
+                return false;
+            }
+            network.recordSend(sender);
+            return network.deliver(recipient);
+        }
+
+        @Override
+        public void sendGroupUpdate(int sender, IntStream recipients) {
+            if (!isAlive(sender) || !hasUpdate(sender)) {
+                return;
+            }
+            network.recordSend(sender);
+            recipients.sequential().forEachOrdered(recipient -> {
+                if (network.deliver(recipient)) {
+                    received.set(recipient);
+                }
+            });
         }
     }
 }

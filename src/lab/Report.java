@@ -15,11 +15,9 @@ import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
 
 final class Report {
-    private static final List<Method> GOSSIP = List.of(Method.PUSH, Method.PUSH_FANOUT, Method.PUSH_PULL);
-    private static final List<Method> ALL = List.of(Method.values());
-
     static void write(Path output, Config config, int trials,
-                      Map<Scenario, Map<Method, Main.Summary>> results) throws IOException {
+                      Map<Scenario, Map<DisseminationAlgorithm, Main.Summary>> results,
+                      List<DisseminationAlgorithm> algorithms) throws IOException {
         Path figures = Files.createDirectories(output.resolve("figures"));
         List<Scenario> steady = results.keySet().stream().filter(scenario -> scenario.sourceCrash() == 0).toList();
         int nodes = steady.stream().anyMatch(scenario -> scenario.nodes() == 300) ? 300 : steady.getFirst().nodes();
@@ -93,17 +91,18 @@ final class Report {
                 number(config.rounds()), number(config.groupSize()), number(config.fanout())));
 
         if (results.containsKey(baseline) && !baseline.equals(comparison)) {
-            Map<Method, Main.Summary> summaries = results.get(baseline);
+            Map<DisseminationAlgorithm, Main.Summary> summaries = results.get(baseline);
             page.append("<h3>").append(label(baseline)).append("</h3>").append(table(summaries, config));
-            int baselineRounds = summaries.containsKey(Method.UNICAST) ? nodes : 80;
+            int baselineRounds = summaries.keySet().stream().anyMatch(method -> method.id().equals("unicast")) ? nodes : 80;
             coverageFigure(page, figures, "coverage-baseline", baseline, summaries, config, baselineRounds);
         }
 
-        Map<Method, Main.Summary> comparisonMethods = results.get(comparison);
+        Map<DisseminationAlgorithm, Main.Summary> comparisonMethods = results.get(comparison);
         page.append("<h3>").append(label(comparison)).append("</h3>").append(table(comparisonMethods, config));
         coverageFigure(page, figures, "coverage-loss-and-failures", comparison, comparisonMethods, config, 80);
         page.append(analysis(comparison, comparisonMethods, trials, config));
 
+        var gossip = algorithms.stream().filter(DisseminationAlgorithm::isGossip).toList();
         var scale = steady.stream().filter(s -> s.loss() == comparison.loss() && s.failed() == comparison.failed())
                 .sorted(Comparator.comparingInt(Scenario::nodes)).toList();
         var failures = sameSize.stream().filter(s -> s.loss() == comparison.loss())
@@ -112,13 +111,13 @@ final class Report {
                 .sorted(Comparator.comparingDouble(Scenario::loss)).toList();
 
         timeFigure(page, figures, "gossip-scale", "Масштабирование gossip · " + faults(comparison), scale,
-                Scenario::nodes, "Число узлов", results, config);
+                Scenario::nodes, "Число узлов", results, gossip, config);
         timeFigure(page, figures, "gossip-node-failures", number(nodes) + " узлов · влияние отказов при "
                         + percent(comparison.loss()) + " потерь", failures,
-                s -> 100 * s.failed(), "Исходно отказавшие узлы, %", results, config);
+                s -> 100 * s.failed(), "Исходно отказавшие узлы, %", results, gossip, config);
         timeFigure(page, figures, "gossip-packet-loss", number(nodes) + " узлов · влияние потерь при "
                         + percent(comparison.failed()) + " отказов", losses,
-                s -> 100 * s.loss(), "Вероятность потери пакета, %", results, config);
+                s -> 100 * s.loss(), "Вероятность потери пакета, %", results, gossip, config);
 
         var crashed = results.keySet().stream()
                 .filter(s -> s.sourceCrash() > 0 && s.nodes() == nodes && s.failed() == comparison.failed())
@@ -131,7 +130,7 @@ final class Report {
                     .append("При отсутствии копий push–pull продолжает слать запросы до горизонта измерения.</p>")
                     .append("<h3>").append(label(crash)).append("</h3>").append(table(results.get(crash), config));
             if (crashed.size() > 1) {
-                var series = sweep(crashed, s -> 100 * s.loss(), results, ALL,
+                var series = sweep(crashed, s -> 100 * s.loss(), results, algorithms,
                         summary -> 100 * summary.at100().probability());
                 figure(page, figures, "source-crash", number(nodes) + " узлов · отказ источника в раунде "
                                 + crash.sourceCrash() + " · " + percent(crash.failed()) + " исходных отказов", series,
@@ -156,30 +155,31 @@ final class Report {
         Files.writeString(output.resolve("report.html"), page);
     }
 
-    private static String analysis(Scenario scenario, Map<Method, Main.Summary> summaries,
+    private static String analysis(Scenario scenario, Map<DisseminationAlgorithm, Main.Summary> summaries,
                                    int trials, Config config) {
         var text = new StringBuilder();
-        var broadcast = summaries.get(Method.BROADCAST);
+        var broadcast = summaries.entrySet().stream().filter(entry -> entry.getKey().id().equals("broadcast"))
+                .map(Map.Entry::getValue).findFirst().orElse(null);
         if (broadcast != null && scenario.loss() > 0) {
             double expected = (1 + (scenario.surviving() - 1) * (1 - scenario.loss())) / scenario.surviving();
             text.append("<p>Broadcast охватил в среднем ").append(percent(broadcast.coverage()))
                     .append(" живых узлов. Для одной попытки на адресата ожидаемый охват равен ")
                     .append(percent(expected)).append(".</p>");
         }
-        var gossip = summaries.entrySet().stream().filter(entry -> GOSSIP.contains(entry.getKey()))
+        var gossip = summaries.entrySet().stream().filter(entry -> entry.getKey().isGossip())
                 .filter(entry -> entry.getValue().at100().probability() == 1).toList();
         if (!gossip.isEmpty()) {
             var fastest = gossip.stream().min(Comparator.comparingDouble(e -> e.getValue().at100().medianMs()))
                     .orElseThrow();
             text.append("<p>Среди вариантов gossip, достигших полного охвата во всех ").append(number(trials))
-                    .append(" прогонах этой серии, минимальная медиана у ").append(fastest.getKey().label(config.fanout()))
+                    .append(" прогонах этой серии, минимальная медиана у ").append(escape(fastest.getKey().label(config.fanout())))
                     .append(" — ").append(number(fastest.getValue().at100().medianMs())).append(" мс при ")
                     .append(number(fastest.getValue().packets())).append(" пакетах на прогон в среднем.</p>");
         }
         return text.toString();
     }
 
-    private static String table(Map<Method, Main.Summary> summaries, Config config) {
+    private static String table(Map<DisseminationAlgorithm, Main.Summary> summaries, Config config) {
         var table = new StringBuilder("""
                 <div class="scroll"><table><thead><tr><th>Метод</th><th>Охват, сред.</th>
                 <th>P(T₉₅)</th><th>T₉₅, мед.</th><th>P(T₁₀₀)</th><th>T₁₀₀, мед.</th>
@@ -188,7 +188,7 @@ final class Report {
         summaries.forEach((method, summary) -> {
             var t95 = summary.at95();
             var t100 = summary.at100();
-            table.append("<tr><th scope=\"row\">").append(method.label(config.fanout())).append("</th>");
+            table.append("<tr><th scope=\"row\">").append(escape(method.label(config.fanout()))).append("</th>");
             for (String cell : List.of(percent(summary.coverage()), percent(t95.probability()), number(t95.medianMs()),
                     percent(t100.probability()), number(t100.medianMs()), number(t100.p90Ms()),
                     number(summary.packets()), number(summary.sourceSends()))) {
@@ -200,7 +200,7 @@ final class Report {
     }
 
     private static void coverageFigure(StringBuilder page, Path figures, String name, Scenario scenario,
-                                       Map<Method, Main.Summary> summaries, Config config, int window) throws IOException {
+                                       Map<DisseminationAlgorithm, Main.Summary> summaries, Config config, int window) throws IOException {
         int rounds = Math.min(config.rounds(), window);
         var series = new ArrayList<Chart.Series>();
         summaries.forEach((method, summary) -> {
@@ -216,11 +216,12 @@ final class Report {
 
     private static void timeFigure(StringBuilder page, Path figures, String name, String title,
                                    List<Scenario> scenarios, ToDoubleFunction<Scenario> x, String xLabel,
-                                   Map<Scenario, Map<Method, Main.Summary>> results, Config config) throws IOException {
+                                   Map<Scenario, Map<DisseminationAlgorithm, Main.Summary>> results,
+                                   List<DisseminationAlgorithm> gossip, Config config) throws IOException {
         if (scenarios.size() < 2) {
             return;
         }
-        var series = sweep(scenarios, x, results, GOSSIP, summary ->
+        var series = sweep(scenarios, x, results, gossip, summary ->
                 summary.at100().medianMs() == null ? Double.NaN : summary.at100().medianMs());
         double max = series.stream().flatMap(line -> line.points().stream()).mapToDouble(Chart.Point::y)
                 .filter(Double::isFinite).max().orElse(Double.NaN);
@@ -232,7 +233,8 @@ final class Report {
     }
 
     private static List<Chart.Series> sweep(List<Scenario> scenarios, ToDoubleFunction<Scenario> x,
-                                          Map<Scenario, Map<Method, Main.Summary>> results, List<Method> methods,
+                                          Map<Scenario, Map<DisseminationAlgorithm, Main.Summary>> results,
+                                          List<DisseminationAlgorithm> methods,
                                           ToDoubleFunction<Main.Summary> metric) {
         return methods.stream().filter(results.get(scenarios.getFirst())::containsKey)
                 .map(method -> new Chart.Series(method, scenarios.stream()
@@ -258,6 +260,10 @@ final class Report {
 
     private static String percent(double fraction) {
         return number(100 * fraction) + "%";
+    }
+
+    static String escape(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     static String number(Number value) {

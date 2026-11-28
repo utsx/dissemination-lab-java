@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Full experiment" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="lab.Main" />
+    <module name="dissemination-lab-java" />
+    <option name="PROGRAM_PARAMETERS" value="--source-crash 3 --out reproduced" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

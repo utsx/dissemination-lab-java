@@ -7,7 +7,7 @@
     "UDP"
   ],
   "schemaVersion": 41,
-  "version": 13,
+  "version": 14,
   "editable": false,
   "timezone": "browser",
   "refresh": "1s",
@@ -311,7 +311,7 @@
         "type": "prometheus",
         "uid": "dissemination-prometheus"
       },
-      "description": "Узлы и направленные связи текущего прогона с trace=true. После завершения показан последний записанный прогон. Рёбра сгруппированы по последним 400 пересылкам. Узлы закреплены на двух окружностях.",
+      "description": "Узлы закреплены на двух окружностях. Показано до 80 наиболее активных связей из последних 400 UDP-пересылок. Фильтр Java-контейнер оставляет входящие и исходящие связи выбранных узлов. После окончания доступен последний записанный прогон.",
       "gridPos": {
         "x": 0,
         "y": 12,
@@ -326,7 +326,7 @@
           },
           "refId": "nodes",
           "editorMode": "code",
-          "expr": "dissemination_network_graph_node",
+          "expr": "label_replace(label_replace(dissemination_network_graph_node, \"mainstat\", \" \", \"id\", \".+\"), \"secondarystat\", \" \", \"id\", \".+\")",
           "instant": true,
           "range": false,
           "format": "table"
@@ -338,7 +338,7 @@
           },
           "refId": "edges",
           "editorMode": "code",
-          "expr": "dissemination_network_graph_edge_packets",
+          "expr": "topk(80, dissemination_network_graph_edge_packets{source=~\"${container:regex}\"} or dissemination_network_graph_edge_packets{target=~\"${container:regex}\"})",
           "instant": true,
           "range": false,
           "format": "table"
@@ -361,7 +361,9 @@
                 "Value #edges",
                 "fixedX",
                 "fixedY",
-                "nodeRadius"
+                "nodeRadius",
+                "mainstat",
+                "secondarystat"
               ]
             }
           }
@@ -383,13 +385,6 @@
                 "destinationType": "number"
               }
             ]
-          }
-        },
-        {
-          "id": "renameByRegex",
-          "options": {
-            "regex": "^Value(?: #(?:nodes|edges))?$",
-            "renamePattern": "mainstat"
           }
         }
       ],

@@ -5,6 +5,8 @@ const button = form.querySelector("button");
 const method = form.elements.method;
 const clusterState = document.querySelector("#cluster-state");
 const progress = document.querySelector("#cluster-progress");
+const packets = document.querySelector("#cluster-packets");
+const graphView = document.querySelector("#cluster-graph-view");
 const results = document.querySelector("#cluster-results");
 const numbers = document.querySelector("#cluster-numbers");
 const nodes = document.querySelector("#cluster-nodes");
@@ -14,6 +16,8 @@ let busy = false;
 let requesting = false;
 
 function updateButton() {
+  const roundMillis = Math.max(5, Number(form.elements.roundMillis.value));
+  form.elements.sourceCrash.max = String(Math.ceil(30000 / roundMillis));
   button.disabled = requesting || busy || registered < Number(form.elements.nodes.value);
 }
 
@@ -48,7 +52,6 @@ function metric(name, value) {
 }
 
 function show(result) {
-  document.querySelector("#cluster-graph").href = result.graphUrl;
   const millis = value => value === null ? "—" : format.format(value) + " мс";
   numbers.replaceChildren(
     metric("Охват", result.informed + "/" + result.surviving),
@@ -77,13 +80,18 @@ form.addEventListener("submit", async event => {
   event.preventDefault();
   const params = new URLSearchParams(new FormData(form));
   for (const key of ["loss", "failed"]) params.set(key, String(Number(params.get(key)) / 100));
-  const window = Math.max(4000, Number(params.get("nodes")) * 20 + 1500,
-    Number(params.get("sourceCrash")) * 20 + 500);
-  params.set("timeoutMillis", String(window));
+  const roundMillis = Number(params.get("roundMillis"));
+  const timeout = Math.min(30000, Math.max(4000, Number(params.get("nodes")) * roundMillis + 1500,
+    Number(params.get("sourceCrash")) * roundMillis + 500));
+  const runId = crypto.randomUUID();
+  params.set("timeoutMillis", String(timeout));
   params.set("trace", "true");
+  params.set("runId", runId);
   requesting = true;
   updateButton();
   results.hidden = true;
+  graphView.src = "/graph.html?embed=1&live=1&runId=" + runId;
+  packets.hidden = false;
   progress.hidden = false;
   progress.removeAttribute("data-error");
   progress.textContent = "Узлы передают пакеты…";
@@ -94,6 +102,8 @@ form.addEventListener("submit", async event => {
     progress.textContent = "Наблюдение завершено за " + format.format(result.elapsedMillis) + " мс. ID " + result.runId;
     show(result);
   } catch (error) {
+    graphView.removeAttribute("src");
+    packets.hidden = true;
     progress.setAttribute("data-error", "");
     progress.textContent = "Эксперимент не завершён. " + error.message;
   } finally {

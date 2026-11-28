@@ -7,7 +7,7 @@
     "UDP"
   ],
   "schemaVersion": 41,
-  "version": 15,
+  "version": 16,
   "editable": false,
   "timezone": "browser",
   "refresh": "1s",
@@ -304,99 +304,6 @@
       }
     },
     {
-      "id": 14,
-      "title": "Граф передач UDP",
-      "type": "nodeGraph",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "dissemination-prometheus"
-      },
-      "description": "Узлы закреплены на двух окружностях. Показано до 40 наиболее активных связей из последних 400 UDP-пересылок. Фильтр Java-контейнер оставляет входящие и исходящие связи выбранных узлов. После окончания доступен последний записанный прогон.",
-      "gridPos": {
-        "x": 0,
-        "y": 12,
-        "w": 24,
-        "h": 18
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "dissemination-prometheus"
-          },
-          "refId": "nodes",
-          "editorMode": "code",
-          "expr": "label_replace(label_replace(dissemination_network_graph_node, \"mainstat\", \" \", \"id\", \".+\"), \"secondarystat\", \" \", \"id\", \".+\")",
-          "instant": true,
-          "range": false,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "dissemination-prometheus"
-          },
-          "refId": "edges",
-          "editorMode": "code",
-          "expr": "topk(40, dissemination_network_graph_edge_packets{source=~\"${container:regex}\"} or dissemination_network_graph_edge_packets{target=~\"${container:regex}\"})",
-          "instant": true,
-          "range": false,
-          "format": "table"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "names": [
-                "id",
-                "source",
-                "target",
-                "title",
-                "color",
-                "detail__status",
-                "Value",
-                "Value #nodes",
-                "Value #edges",
-                "fixedX",
-                "fixedY",
-                "nodeRadius",
-                "mainstat",
-                "secondarystat"
-              ]
-            }
-          }
-        },
-        {
-          "id": "convertFieldType",
-          "options": {
-            "conversions": [
-              {
-                "targetField": "fixedX",
-                "destinationType": "number"
-              },
-              {
-                "targetField": "fixedY",
-                "destinationType": "number"
-              },
-              {
-                "targetField": "nodeRadius",
-                "destinationType": "number"
-              }
-            ]
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      },
-      "options": {
-        "zoomMode": "cooperative"
-      }
-    },
-    {
       "id": 6,
       "title": "CPU по контейнерам",
       "type": "timeseries",
@@ -407,7 +314,7 @@
       "description": "Загрузка CPU для каждого выбранного контейнера в долях одного логического ядра. Фильтр алгоритма показывает интервалы, когда он выполнялся.",
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 12,
         "w": 24,
         "h": 8
       },
@@ -465,7 +372,7 @@
       "description": "Рабочий набор памяти каждого выбранного контейнера по данным cgroup v2. Фильтр алгоритма показывает интервалы, когда он выполнялся.",
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 20,
         "w": 24,
         "h": 8
       },
@@ -523,7 +430,7 @@
       "description": "Скорость отбрасывания пакетов по каждому отправителю, средняя за 2 секунды. Фильтр алгоритма показывает интервалы, когда он выполнялся.",
       "gridPos": {
         "x": 0,
-        "y": 46,
+        "y": 28,
         "w": 24,
         "h": 8
       },
@@ -588,7 +495,7 @@
       "description": "CPU усреднён между стартовым и финальным снимками. Память — максимум по снятым значениям. Снимки сохраняют короткий прогон, даже если он завершился между опросами Prometheus. Потери посчитаны по отправителям. Пустая доля означает, что контейнер не отправлял пакеты.",
       "gridPos": {
         "x": 0,
-        "y": 54,
+        "y": 36,
         "w": 24,
         "h": 10
       },
@@ -799,7 +706,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 64,
+        "y": 46,
         "w": 12,
         "h": 10
       },
@@ -850,7 +757,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 64,
+        "y": 46,
         "w": 12,
         "h": 10
       },
@@ -912,7 +819,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 74,
+        "y": 56,
         "w": 12,
         "h": 10
       },
@@ -974,7 +881,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 74,
+        "y": 56,
         "w": 12,
         "h": 10
       },
@@ -1089,18 +996,6 @@
       "title": "Swagger UI",
       "type": "link",
       "url": "http://127.0.0.1:8765/swagger-ui/index.html",
-      "targetBlank": true
-    },
-    {
-      "title": "Граф передачи пакетов",
-      "type": "link",
-      "url": "http://127.0.0.1:8765/graph.html",
-      "targetBlank": true
-    },
-    {
-      "title": "Живое воспроизведение UDP",
-      "type": "link",
-      "url": "http://127.0.0.1:8765/graph.html?live=1",
       "targetBlank": true
     }
   ]

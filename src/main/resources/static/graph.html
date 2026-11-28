@@ -28,6 +28,11 @@
     .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 3px; background: var(--color); }
     canvas { display: block; width: 100%; height: clamp(300px,64vw,610px); margin: 8px 0; background: #f8fbfb; border: 1px solid #dce8e9; border-radius: 8px; }
     #node-info { color: #3b575e; overflow-wrap: anywhere; }
+    body.embedded { background: #fff; }
+    .embedded main { max-width: none; padding: 0; }
+    .embedded header, .embedded #graph-catalog { display: none; }
+    .embedded section { border: 0; padding: 0; margin: 0; }
+    .embedded canvas { height: clamp(290px, 59vw, 560px); }
   </style>
   <script src="/graph.js" defer></script>
 </head>
@@ -39,7 +44,7 @@
     <nav><a href="/swagger-ui/index.html">Swagger UI</a><a href="/cluster.html">Сетевой стенд</a></nav>
   </header>
   <section>
-    <div class="controls">
+    <div id="graph-catalog" class="controls">
       <button id="watch" type="button">Смотреть вживую</button>
       <label class="range">Прогон<select id="run" disabled></select></label>
     </div>

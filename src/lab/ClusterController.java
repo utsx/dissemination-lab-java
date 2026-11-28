@@ -69,8 +69,10 @@ final class ClusterController {
                       @RequestParam(defaultValue = "4000") int timeoutMillis,
                       @RequestParam(defaultValue = "20261112") long seed,
                       @Parameter(description = "Записать передачи для графа")
-                      @RequestParam(defaultValue = "false") boolean trace) throws InterruptedException {
-        return cluster.run(new ClusterRequest(method, nodes, loss, failed, sourceCrash, roundMillis, timeoutMillis, seed, trace));
+                      @RequestParam(defaultValue = "false") boolean trace,
+                      @Parameter(hidden = true) @RequestParam(required = false) UUID runId) throws InterruptedException {
+        var request = new ClusterRequest(method, nodes, loss, failed, sourceCrash, roundMillis, timeoutMillis, seed, trace);
+        return cluster.run(request, runId == null ? UUID.randomUUID() : runId);
     }
 
     @PostMapping("/api/cluster/series")
@@ -109,9 +111,10 @@ final class ClusterController {
     @GetMapping("/api/cluster/runs/live")
     @Operation(summary = "Получить новые передачи текущего прогона")
     ResponseEntity<PacketGraphs.LiveGraph> live(@RequestParam(required = false) UUID runId,
-                                               @RequestParam(defaultValue = "0") int after) {
-        var graph = cluster.packetGraphs().live(runId, after);
-        return graph == null ? ResponseEntity.noContent().build()
+                                               @RequestParam(defaultValue = "0") int after,
+                                               @Parameter(hidden = true) @RequestParam(defaultValue = "false") boolean follow) {
+        var graph = cluster.packetGraphs().live(runId, after, follow);
+        return graph == null ? ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build()
                 : ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(graph);
     }
 

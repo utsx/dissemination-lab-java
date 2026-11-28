@@ -11,6 +11,7 @@ const canvas = document.querySelector("#graph");
 const format = new Intl.NumberFormat("ru-RU");
 const params = new URLSearchParams(location.search);
 const requestedRun = params.get("runId");
+const embeddedRun = params.get("embed") === "1" ? requestedRun : null;
 const flightMillis = 480;
 const visiblePacketLimit = 80;
 const visibleEdgeLimit = 80;
@@ -34,7 +35,7 @@ async function getJson(path) {
 }
 
 async function refreshCatalog() {
-  if (watching) return;
+  if (watching || embeddedRun) return;
   try {
     const data = await getJson("/api/cluster/runs/traces");
     if (watching) return;
@@ -126,9 +127,14 @@ async function pollLive(epoch) {
   try {
     const query = new URLSearchParams({after: cursor});
     if (liveId) query.set("runId", liveId);
+    if (embeddedRun) {
+      query.set("runId", embeddedRun);
+      query.set("follow", "true");
+    }
     const response = await fetch("/api/cluster/runs/live?" + query.toString(), {cache: "no-store"});
     if (epoch !== generation) return;
     if (response.status === 204) {
+      if (embeddedRun) return;
       if (liveId) {
         const finished = liveId;
         const lastCursor = cursor;
@@ -145,6 +151,19 @@ async function pollLive(epoch) {
     if (!response.ok) throw new Error("HTTP " + response.status);
     const data = await response.json();
     if (epoch !== generation) return;
+    if (data.finished && embeddedRun) {
+      const saved = await getJson("/api/cluster/runs/" + encodeURIComponent(embeddedRun) + "/graph");
+      if (epoch !== generation) return;
+      watching = false;
+      display(saved, false);
+      if (cursor === 0 && saved.events.length) {
+        progress();
+      } else {
+        animatePackets(saved.events.slice(cursor), saved.summary.elapsedMillis);
+      }
+      statusMessage.textContent = "Прогон завершён · " + data.method;
+      return;
+    }
     if (liveId !== data.runId) clearFlights();
     const events = liveId === data.runId ? graph.events.concat(data.events).slice(-2000) : data.events;
     liveId = data.runId;
@@ -322,12 +341,24 @@ function draw() {
     ctx.arc(x, y, size + (node.node === chosen || node.node === 0 ? 2 : 0), 0, 2 * Math.PI);
     ctx.fill();
   }
+  if (2 * Math.PI * radius / graph.nodes.length >= 19) {
+    ctx.fillStyle = "#3b575e";
+    ctx.font = "11px system-ui";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const labelScale = (radius + 14) / radius;
+    for (const node of graph.nodes) {
+      const [x, y] = points[node.node];
+      ctx.fillText(node.node + 1, width / 2 + (x - width / 2) * labelScale, height / 2 + (y - height / 2) * labelScale);
+    }
+  }
   document.querySelector("#position").textContent = format.format(time) + " мс";
   const node = chosen === null ? null : graph.nodes[chosen];
   document.querySelector("#node-info").textContent = node
     ? "Узел " + (chosen + 1) + " · " + node.name + " · первое получение " +
       (node.firstMillis === null ? "—" : format.format(node.firstMillis) + " мс") +
-      " · принято UDP " + format.format(node.receivedPackets)
+      " · принято UDP " + format.format(node.receivedPackets) +
+      " · отброшено перед отправкой " + format.format(node.injectedDrops)
     : "Выберите узел, чтобы увидеть его входящие и исходящие связи.";
 }
 
@@ -343,6 +374,11 @@ slider.addEventListener("input", () => { stop(); replay = null; draw(); });
 play.addEventListener("click", () => animation ? stop() : progress());
 watch.addEventListener("click", () => watchMode(!watching));
 new ResizeObserver(draw).observe(canvas);
-if (params.get("live") === "1") watchMode(true);
-else refreshCatalog();
-setInterval(refreshCatalog, 3000);
+if (embeddedRun) {
+  document.body.classList.add("embedded");
+  watchMode(true);
+} else {
+  if (params.get("live") === "1") watchMode(true);
+  else refreshCatalog();
+  setInterval(refreshCatalog, 3000);
+}

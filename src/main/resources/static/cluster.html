@@ -36,6 +36,7 @@
     .failed { background: #f7d8d0; color: #63291f; }
     .disconnected { background: #efdfb5; color: #5d470d; }
     .legend .node { display: inline-grid; min-width: 18px; min-height: 12px; margin-right: 5px; }
+    iframe { display: block; width: 100%; height: clamp(620px, 72vw, 860px); border: 0; }
   </style>
   <script src="/cluster.js" defer></script>
 </head>
@@ -54,13 +55,17 @@
       <label>Потери пакетов, %<input name="loss" type="number" min="0" max="100" step="0.1" value="30" required></label>
       <label>Исходные отказы, %<input name="failed" type="number" min="0" max="99.9" step="0.1" value="10" required></label>
       <label>Раунд отказа источника<input name="sourceCrash" type="number" min="0" max="1475" value="0" required></label>
+      <label>Интервал раундов, мс<input name="roundMillis" type="number" min="5" max="1000" value="20" required></label>
     </div>
     <button type="submit" disabled>Запустить сетевой эксперимент</button>
   </form>
   <p id="cluster-progress" class="status" role="status" hidden></p>
+  <section id="cluster-packets" hidden>
+    <h2>Граф передач UDP</h2>
+    <iframe id="cluster-graph-view" title="Граф передач текущего сетевого прогона"></iframe>
+  </section>
   <section id="cluster-results" hidden>
     <h2>Фактические результаты</h2>
-    <p><a id="cluster-graph" href="/graph.html">Граф передач этого прогона</a></p>
     <dl id="cluster-numbers" class="metrics"></dl>
     <div class="legend">
       <span><i class="node informed"></i>Получил обновление</span>

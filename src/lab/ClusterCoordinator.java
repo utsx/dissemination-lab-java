@@ -167,7 +167,7 @@ final class ClusterCoordinator {
                 }
                 ClusterRequest request = requests.get(index);
                 onStart.accept(request.method());
-                onFinish.accept(run(request));
+                onFinish.accept(run(request, UUID.randomUUID()));
             }
         } finally {
             seriesRunning = false;
@@ -175,7 +175,7 @@ final class ClusterCoordinator {
         }
     }
 
-    ClusterResult run(ClusterRequest request) throws InterruptedException {
+    ClusterResult run(ClusterRequest request, UUID runId) throws InterruptedException {
         validate(request);
         if (!control.tryLock(250, TimeUnit.MILLISECONDS)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Другой сетевой эксперимент уже выполняется.");
@@ -187,14 +187,16 @@ final class ClusterCoordinator {
         ContainerMetrics.RunTracker resources = null;
         boolean stopped = false;
         try {
+            if (request.trace() && packetGraphs.find(runId) != null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Этот ID прогона уже использован.");
+            }
             peers = peers();
             if (peers.size() < request.nodes()) {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                         "Подключено " + peers.size() + " приложений Java, запрошено " + request.nodes() + ".");
             }
             peers = peers.subList(0, request.nodes());
-            var runId = UUID.randomUUID();
-            long token = runId.getMostSignificantBits() ^ runId.getLeastSignificantBits();
+            long token = UUID.randomUUID().getLeastSignificantBits();
             var targets = peers.stream().map(Peer::address).toList();
             boolean[] failures = sampleFailures(request);
             String implementation = algorithms.find(request.method()).getClass().getName();

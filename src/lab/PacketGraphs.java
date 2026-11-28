@@ -57,9 +57,18 @@ final class PacketGraphs {
         live = null;
     }
 
-    LiveGraph live(UUID runId, int after) {
+    LiveGraph live(UUID runId, int after, boolean follow) {
         LiveRun current = live;
-        return current == null ? null : current.read(runId, after);
+        if (current != null && (!follow || current.id.equals(runId))) {
+            return current.read(runId, after);
+        }
+        var saved = follow && runId != null ? find(runId) : null;
+        if (saved == null) {
+            return null;
+        }
+        var summary = saved.summary();
+        return new LiveGraph(summary.runId(), summary.method(), summary.startedAt(), summary.elapsedMillis(),
+                summary.sourceCrashMillis(), summary.capturedPackets(), summary.truncated(), true, saved.nodes(), List.of());
     }
 
     Snapshot grafanaSnapshot() {
@@ -164,7 +173,7 @@ final class PacketGraphs {
             var currentNodes = nodes;
             long elapsed = Math.max(0, System.currentTimeMillis() - startMillis);
             return new LiveGraph(id, method, Instant.ofEpochMilli(startMillis), elapsed, sourceCrashMillis,
-                    window.cursor(), window.truncated(), currentNodes, window.events());
+                    window.cursor(), window.truncated(), false, currentNodes, window.events());
         }
     }
 
@@ -179,7 +188,7 @@ final class PacketGraphs {
     record Graph(Summary summary, List<NodeResult> nodes, List<Event> events) {}
 
     record LiveGraph(UUID runId, String method, Instant startedAt, long elapsedMillis, Long sourceCrashMillis,
-                     int cursor, boolean truncated, List<NodeResult> nodes, List<Event> events) {}
+                     int cursor, boolean truncated, boolean finished, List<NodeResult> nodes, List<Event> events) {}
 
     record Captured(List<Event> events, boolean truncated, List<Event> grafanaEdges) {}
 

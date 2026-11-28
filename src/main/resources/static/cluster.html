@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Сетевой эксперимент Java</title>
+  <style>
+    :root { color: #142a31; background: #eaf2f2; font: 16px/1.45 system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1100px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+    header, form, section { background: white; border: 1px solid #cadbde; border-radius: 12px; padding: clamp(16px, 3vw, 26px); margin-bottom: 14px; }
+    header { border-top: 5px solid #086657; }
+    h1 { margin: 0 0 7px; font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.12; }
+    h2 { margin: 0 0 10px; font-size: 1.2rem; }
+    p { margin: 5px 0; }
+    a { color: #075f52; }
+    nav { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+    .registered { color: #076657; font-weight: 700; }
+    .parameters { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
+    label { display: flex; flex-direction: column; justify-content: flex-end; gap: 5px; font-weight: 600; font-size: .88rem; }
+    input, select { padding: 7px 9px; width: 100%; border-radius: 6px; border: 1px solid #96adb2; background: white; font: inherit; color: inherit; }
+    form button { margin-top: 14px; padding: 9px 15px; border: 0; border-radius: 7px; background: #086657; color: white; font: inherit; font-weight: 650; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: default; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #218780; outline-offset: 3px; }
+    .status { padding: 9px 13px; margin: 0 0 14px; border-left: 3px solid #086657; background: #dceeea; overflow-wrap: anywhere; }
+    .status[data-error] { background: #faeae6; color: #8a3022; border-color: currentColor; }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 9px; }
+    .metrics div { padding: 9px 12px; border: 1px solid #dce8e9; border-radius: 8px; }
+    dt { font-size: .85rem; color: #3b575e; }
+    dd { margin: 2px 0 0; font-weight: 700; font-size: 1.2rem; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px 15px; margin: 8px 0; font-size: .86rem; }
+    .nodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); gap: 4px; }
+    .node { min-height: 26px; display: grid; place-items: center; color: #263c44; border: 1px solid #d0dddf; background: #edf3f4; border-radius: 4px; font: 12px system-ui; }
+    .informed { background: #c6ebdf; color: #124438; }
+    .failed { background: #f7d8d0; color: #63291f; }
+    .disconnected { background: #efdfb5; color: #5d470d; }
+    .legend .node { display: inline-grid; min-width: 18px; min-height: 12px; margin-right: 5px; }
+  </style>
+  <script src="/cluster.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Распространение по сети</h1>
+    <p id="cluster-state" class="registered" aria-live="polite">Подключаемся к координатору…</p>
+    <p>Каждый участник запускается в отдельной JVM. Узлы передают сообщения по UDP через внутренний ретранслятор.</p>
+    <nav><a href="/demo.html">Дискретная модель</a><a href="/api/cluster">Список подключений</a></nav>
+  </header>
+  <form id="cluster-form">
+    <div class="parameters">
+      <label>Алгоритм<select name="method" required></select></label>
+      <label>Узлы<input name="nodes" type="number" min="2" max="500" value="120" required></label>
+      <label>Потери пакетов, %<input name="loss" type="number" min="0" max="100" step="0.1" value="30" required></label>
+      <label>Исходные отказы, %<input name="failed" type="number" min="0" max="99.9" step="0.1" value="10" required></label>
+      <label>Раунд отказа источника<input name="sourceCrash" type="number" min="0" max="1475" value="0" required></label>
+    </div>
+    <button type="submit" disabled>Запустить сетевой эксперимент</button>
+  </form>
+  <p id="cluster-progress" class="status" role="status" hidden></p>
+  <section id="cluster-results" hidden>
+    <h2>Фактические результаты</h2>
+    <dl id="cluster-numbers" class="metrics"></dl>
+    <div class="legend">
+      <span><i class="node informed"></i>Получил обновление</span>
+      <span><i class="node"></i>Не получил</span>
+      <span><i class="node failed"></i>Настроенный отказ</span>
+      <span><i class="node disconnected"></i>Потеря TCP-соединения</span>
+    </div>
+    <div id="cluster-nodes" class="nodes" aria-label="Результаты по каждому Java-узлу"></div>
+  </section>
+</main>
+</body>
+</html>

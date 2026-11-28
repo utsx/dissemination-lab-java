@@ -1,8 +1,8 @@
 package lab.algorithms;
 
-import lab.DisseminationAlgorithm;
+import lab.NodeDisseminationAlgorithm;
 
-final class GossipPushPull implements DisseminationAlgorithm {
+final class GossipPushPull implements NodeDisseminationAlgorithm {
     @Override
     public String id() {
         return "push-pull";
@@ -16,6 +16,19 @@ final class GossipPushPull implements DisseminationAlgorithm {
     @Override
     public boolean isGossip() {
         return true;
+    }
+
+    @Override
+    public NodeAction startNode(Parameters parameters) {
+        return node -> {
+            int peer = node.randomPeer(parameters.nodes());
+            if (node.hasUpdate()) {
+                node.sendUpdate(peer);
+            } else {
+                node.requestUpdate(peer);
+            }
+            return true;
+        };
     }
 
     @Override

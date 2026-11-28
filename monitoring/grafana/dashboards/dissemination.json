@@ -8,7 +8,7 @@
   ],
   "editable": false,
   "schemaVersion": 41,
-  "version": 2,
+  "version": 3,
   "timezone": "browser",
   "refresh": "10s",
   "time": {
@@ -704,6 +704,11 @@
     }
   ],
   "links": [
+    {
+      "title": "Сетевые эксперименты Java",
+      "type": "link",
+      "url": "/d/dissemination-network"
+    },
     {
       "title": "Ресурсы машины Docker",
       "type": "link",

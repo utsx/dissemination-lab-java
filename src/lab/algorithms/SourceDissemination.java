@@ -1,13 +1,29 @@
 package lab.algorithms;
 
-import lab.DisseminationAlgorithm;
+import lab.NodeDisseminationAlgorithm;
 
 import java.util.stream.IntStream;
 
 import static lab.RoundContext.SOURCE;
 
-abstract class SourceDissemination implements DisseminationAlgorithm {
+abstract class SourceDissemination implements NodeDisseminationAlgorithm {
     abstract int groupSize(Parameters parameters);
+
+    @Override
+    public final NodeAction startNode(Parameters parameters) {
+        int groupSize = groupSize(parameters);
+        return node -> {
+            long first = 1L + (node.round() - 1L) * groupSize;
+            if (node.id() != SOURCE || first >= parameters.nodes()) {
+                return false;
+            }
+            int end = (int) Math.min(first + groupSize, parameters.nodes());
+            for (int target = (int) first; target < end; target++) {
+                node.sendUpdate(target);
+            }
+            return end < parameters.nodes();
+        };
+    }
 
     @Override
     public final RoundAction start(Parameters parameters) {

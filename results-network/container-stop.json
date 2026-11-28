@@ -1,0 +1,29 @@
+{
+  "runId": "ef6f0644-4157-4ff8-9247-4171779f0636",
+  "startedAt": "2026-11-28T12:33:17.494Z",
+  "request": {
+    "method": "unicast",
+    "nodes": 120,
+    "loss": 0.0,
+    "failed": 0.0,
+    "sourceCrash": 0,
+    "roundMillis": 20,
+    "timeoutMillis": 4000,
+    "seed": 20261112
+  },
+  "surviving": 120,
+  "informed": 119,
+  "coverage": 0.9916666666666667,
+  "t50Millis": 1203,
+  "t95Millis": 2327,
+  "t100Millis": null,
+  "elapsedMillis": 4000,
+  "sentPackets": 119,
+  "forwardedPackets": 119,
+  "injectedDrops": 0,
+  "receivedPackets": 118,
+  "sendErrors": 0,
+  "disconnected": 1,
+  "stopped_node": 119,
+  "registered_after_restart": 120
+}

@@ -1,0 +1,307 @@
+{
+  "uid": "dissemination-network",
+  "title": "Сетевые эксперименты Java",
+  "description": "Независимые JVM обмениваются UDP-пакетами. В сравнении показан последний прогон каждого метода после запуска координатора.",
+  "tags": [
+    "dissemination",
+    "UDP"
+  ],
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "timezone": "browser",
+  "refresh": "10s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "links": [
+    {
+      "title": "Ресурсы машины Docker",
+      "type": "link",
+      "url": "/d/dissemination-machine"
+    },
+    {
+      "title": "Результаты модели",
+      "type": "link",
+      "url": "/d/dissemination"
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Подключено JVM",
+      "description": "Узлы, зарегистрировавшиеся по TCP.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_network_registered_nodes",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Итоговый охват",
+      "description": "Доля выживших узлов с обновлением.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_network_coverage_ratio",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "legendFormat": "{{method}}"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "namePlacement": "left"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "noValue": "—",
+          "max": 1
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Время доставки",
+      "description": "Время от начала опыта до достижения порога.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_network_t95_seconds",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "legendFormat": "{{method}} · 95 %"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_network_t100_seconds",
+          "instant": true,
+          "range": false,
+          "refId": "B",
+          "legendFormat": "{{method}} · 100 %"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "namePlacement": "left"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "UDP отправлено и принято",
+      "description": "Количество фактически отправленных и обработанных UDP-пакетов.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_network_sent_packets",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "legendFormat": "{{method}} · отправлено"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_network_received_packets",
+          "instant": true,
+          "range": false,
+          "refId": "B",
+          "legendFormat": "{{method}} · принято"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "namePlacement": "left"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Внесённые потери",
+      "description": "Попытки доставки, отброшенные на стороне отправителя по заданной вероятности.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_network_injected_drops",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "legendFormat": "{{method}}"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "namePlacement": "left"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

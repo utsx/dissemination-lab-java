@@ -20,6 +20,7 @@ services:
     command: ["--serve"]
     environment:
       SPRING_WEB_RESOURCES_STATIC_LOCATIONS: classpath:/static/,file:/results/
+      DISSEMINATION_CLUSTER_PORT: 9089
     depends_on:
       experiment:
         condition: service_completed_successfully
@@ -27,6 +28,17 @@ services:
       - "127.0.0.1:${REPORT_PORT:-8765}:8080"
     volumes:
       - results:/results:ro
+
+  node:
+    <<: *simulator
+    entrypoint: ["java", "-cp", "/app/node.jar", "lab.ClusterWorker"]
+    command: ["report", "9089"]
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms4m -Xmx16m -Xss256k -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=8m
+    depends_on:
+      report:
+        condition: service_started
+    scale: ${CLUSTER_NODES:-120}
 
   pushgateway:
     image: prom/pushgateway:v1.11.4

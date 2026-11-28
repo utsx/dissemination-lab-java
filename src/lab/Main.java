@@ -11,13 +11,20 @@ import org.springframework.context.annotation.FullyQualifiedAnnotationBeanNameGe
 @SpringBootApplication(proxyBeanMethods = false)
 public final class Main {
     public static void main(String[] args) throws IOException {
-        int exitCode;
-        try (var context = new SpringApplicationBuilder(Main.class)
-                .web(WebApplicationType.NONE)
+        var application = new SpringApplicationBuilder(Main.class)
                 .beanNameGenerator(FullyQualifiedAnnotationBeanNameGenerator.INSTANCE)
                 .bannerMode(Banner.Mode.OFF)
-                .logStartupInfo(false)
-                .run()) {
+                .logStartupInfo(false);
+        if (args.length == 1 && args[0].equals("--serve")) {
+            application.web(WebApplicationType.SERVLET)
+                    .properties("spring.web.resources.static-locations=classpath:/static/,file:./results/",
+                            "spring.mvc.problemdetails.enabled=true")
+                    .run();
+            return;
+        }
+
+        int exitCode;
+        try (var context = application.web(WebApplicationType.NONE).run()) {
             exitCode = context.getBean(ExperimentCommand.class).execute(args);
         }
         if (exitCode != 0) {

@@ -1,14 +1,25 @@
 name: dissemination-lab-java
 
+x-simulator: &simulator
+  image: dissemination-lab-java-app:local
+  build: .
+
 services:
   experiment:
-    build: .
+    <<: *simulator
+    environment:
+      DISSEMINATION_METRICS_PUSHGATEWAY_ADDRESS: pushgateway:9091
+    depends_on:
+      pushgateway:
+        condition: service_healthy
     volumes:
       - results:/results
 
   report:
-    image: eclipse-temurin:25-jdk
-    command: ["jwebserver", "-b", "0.0.0.0", "-p", "8080", "-d", "/results"]
+    <<: *simulator
+    command: ["--serve"]
+    environment:
+      SPRING_WEB_RESOURCES_STATIC_LOCATIONS: classpath:/static/,file:/results/
     depends_on:
       experiment:
         condition: service_completed_successfully
@@ -17,5 +28,47 @@ services:
     volumes:
       - results:/results:ro
 
+  pushgateway:
+    image: prom/pushgateway:v1.11.4
+    command: ["--persistence.file=/pushgateway/metrics.db", "--persistence.interval=5s"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9091/-/ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    volumes:
+      - pushgateway-data:/pushgateway
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    depends_on:
+      pushgateway:
+        condition: service_healthy
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    depends_on:
+      - prometheus
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/dissemination.json
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+
 volumes:
   results:
+  pushgateway-data:
+  prometheus-data:
+  grafana-data:

@@ -30,9 +30,11 @@ final class ExperimentCommand {
     private static final String CURVES_HEADER = SCENARIO_FIELDS + ",method,round,time_ms,mean_coverage";
 
     private final AlgorithmCatalog catalog;
+    private final ExperimentMetrics metrics;
 
-    ExperimentCommand(AlgorithmCatalog catalog) {
+    ExperimentCommand(AlgorithmCatalog catalog, ExperimentMetrics metrics) {
         this.catalog = catalog;
+        this.metrics = metrics;
     }
 
     record Threshold(double probability, Double medianMs, Double p90Ms) {
@@ -62,6 +64,7 @@ final class ExperimentCommand {
         if (Arrays.asList(args).contains("--help") || Arrays.asList(args).contains("-h")) {
             System.out.print("""
                     Usage: java -jar target/dissemination-lab-java-1.0.0.jar [OPTIONS]
+                      --serve                 start the interactive demo and HTTP API instead of a batch
                       --nodes N ...           network sizes (default: 150 300 500)
                       --loss P ...            packet loss probabilities (default: 0 0.1 0.3 0.5)
                       --failed F ...          fractions of initially failed nodes (default: 0 0.1 0.3)
@@ -91,7 +94,8 @@ final class ExperimentCommand {
         return 0;
     }
 
-    private static void runExperiment(Options options, List<DisseminationAlgorithm> algorithms) throws IOException {
+    private void runExperiment(Options options, List<DisseminationAlgorithm> algorithms) throws IOException {
+        long startedAt = System.nanoTime();
         Path output = options.output();
         Config config = options.config();
         List<Scenario> scenarios = options.scenarios();
@@ -130,6 +134,8 @@ final class ExperimentCommand {
         writeConfig(options, scenarios);
         long cases = (long) scenarios.size() * options.methods().size();
         Report.write(output, config, options.trials(), summaries, algorithms);
+        double elapsedSeconds = (System.nanoTime() - startedAt) / 1_000_000_000.0;
+        metrics.publish(summaries, options.trials(), elapsedSeconds);
         System.out.printf("%d runs, %d method–scenario combinations → %s%n",
                 cases * options.trials(), cases, output);
     }

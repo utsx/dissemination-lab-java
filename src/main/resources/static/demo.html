@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Демонстрация распространения информации</title>
+  <style>
+    :root { color: #1b2b36; background: #eef3f4; font: 16px/1.55 system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(1080px, 100% - 32px); margin: 32px auto; }
+    header, form, section { background: white; border: 1px solid #d4e0e3; border-radius: 14px; padding: 24px; }
+    header { border-top: 5px solid #087565; }
+    h1 { margin: 8px 0; font-size: clamp(1.65rem, 4vw, 2.6rem); line-height: 1.1; }
+    h2 { font-size: 1.2rem; margin: 0 0 12px; }
+    p { margin: 0; }
+    a { color: #086657; }
+    form { margin-top: 14px; }
+    .parameters { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; font-weight: 600; }
+    input { width: 100%; border-radius: 7px; border: 1px solid #9aadb3; font: inherit; padding: 7px 9px; color: inherit; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 15px; margin-top: 16px; }
+    button { background: #086657; color: white; border: 0; border-radius: 7px; padding: 9px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .65; cursor: wait; }
+    button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #1a8b83; outline-offset: 3px; }
+    .status { margin: 14px 0; padding: 10px 12px; border-left: 3px solid #087565; background: #e6f3ef; overflow-wrap: anywhere; }
+    .status[data-kind="error"] { color: #8e251e; border-color: currentColor; background: #fbece9; }
+    section { margin: 14px 0; }
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: .9rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    th, td { padding: 8px; text-align: right; border-bottom: 1px solid #dce5e8; }
+    th:first-child, td:first-child { text-align: left; }
+    .key { display: inline-block; width: 13px; height: 3px; margin-right: 6px; vertical-align: middle; }
+    canvas { width: 100%; height: 290px; display: block; }
+    .axes { color: #48606b; font-size: .88rem; }
+    @media (max-width: 560px) { main { margin-top: 16px; } header, form, section { padding: 16px; } }
+  </style>
+  <script src="/demo.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Распространение информации</h1>
+    <p>Выберите параметры и запустите симуляцию на сервере. Каждый алгоритм выполняется один раз с общим seed.</p>
+  </header>
+
+  <form id="experiment">
+    <div class="parameters">
+      <label>Узлы<input name="nodes" type="number" min="2" max="500" value="150" required></label>
+      <label>Потери пакетов, %<input name="loss" type="number" min="0" max="100" step="0.1" value="30" required></label>
+      <label>Исходные отказы, %<input name="failed" type="number" min="0" max="99.9" step="0.1" value="10" required></label>
+      <label>Раунд отказа источника<input name="sourceCrash" type="number" min="0" max="600" value="0" required></label>
+      <label>Seed<input name="seed" type="number" min="-9007199254740991" max="9007199254740991" value="20261112" required></label>
+    </div>
+    <div class="actions">
+      <button type="submit">Запустить симуляцию</button>
+      <a href="/report.html">Отчёт полной серии</a>
+      <a id="json-link" target="_blank" rel="noopener" hidden>Открыть запрос к API</a>
+    </div>
+  </form>
+
+  <p id="status" class="status" role="status" hidden></p>
+  <div id="results" hidden>
+    <section>
+      <h2>Результаты запуска</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th scope="col">Алгоритм</th><th scope="col">Охват</th>
+            <th scope="col">До 95 %, мс</th><th scope="col">До 100 %, мс</th>
+            <th scope="col">Пакеты</th><th scope="col">Потеряно</th>
+            <th scope="col">Адресовано отказавшим</th>
+          </tr></thead>
+          <tbody id="algorithms"></tbody>
+        </table>
+      </div>
+      <p class="axes">В таблице указано модельное время. Тире означает, что охват не достигнут.</p>
+    </section>
+    <section>
+      <h2>Динамика охвата</h2>
+      <p class="axes">Доля выживших узлов с обновлением, %</p>
+      <canvas id="curve" aria-label="Охват по модельному времени для каждого алгоритма">Сводные значения приведены в таблице.</canvas>
+      <p class="axes">Модельное время, мс</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>

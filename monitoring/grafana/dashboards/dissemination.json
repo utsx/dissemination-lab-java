@@ -1,0 +1,706 @@
+{
+  "uid": "dissemination",
+  "title": "Распространение информации",
+  "description": "Последняя завершённая серия. Фильтры задают сценарий, внутри которого сравниваются алгоритмы. Время доставки измеряется в модельном времени.",
+  "tags": [
+    "simulation",
+    "dissemination"
+  ],
+  "editable": false,
+  "schemaVersion": 41,
+  "version": 1,
+  "timezone": "browser",
+  "refresh": "10s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "name": "nodes",
+        "label": "Узлы",
+        "description": "Число узлов в начале прогона.",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "dissemination-prometheus"
+        },
+        "definition": "label_values(dissemination_coverage_ratio, nodes)",
+        "query": {
+          "query": "label_values(dissemination_coverage_ratio, nodes)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "current": {
+          "text": "300",
+          "value": "300"
+        },
+        "refresh": 1,
+        "sort": 3,
+        "includeAll": false,
+        "multi": false
+      },
+      {
+        "type": "query",
+        "name": "loss",
+        "label": "Доля потерь",
+        "description": "Значение 0,3 соответствует вероятности потери пакета 30 %.",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "dissemination-prometheus"
+        },
+        "definition": "label_values(dissemination_coverage_ratio, loss)",
+        "query": {
+          "query": "label_values(dissemination_coverage_ratio, loss)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "current": {
+          "text": "0.3",
+          "value": "0.3"
+        },
+        "refresh": 1,
+        "sort": 3,
+        "includeAll": false,
+        "multi": false
+      },
+      {
+        "type": "query",
+        "name": "failed",
+        "label": "Доля отказов",
+        "description": "Доля узлов, отказавших до первого раунда.",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "dissemination-prometheus"
+        },
+        "definition": "label_values(dissemination_coverage_ratio, failed)",
+        "query": {
+          "query": "label_values(dissemination_coverage_ratio, failed)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "current": {
+          "text": "0.1",
+          "value": "0.1"
+        },
+        "refresh": 1,
+        "sort": 3,
+        "includeAll": false,
+        "multi": false
+      },
+      {
+        "type": "query",
+        "name": "source_crash",
+        "label": "Раунд отказа источника",
+        "description": "Ноль означает, что источник остаётся доступен.",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "dissemination-prometheus"
+        },
+        "definition": "label_values(dissemination_coverage_ratio, source_crash)",
+        "query": {
+          "query": "label_values(dissemination_coverage_ratio, source_crash)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "current": {
+          "text": "0",
+          "value": "0"
+        },
+        "refresh": 1,
+        "sort": 3,
+        "includeAll": false,
+        "multi": false
+      },
+      {
+        "type": "query",
+        "name": "method",
+        "label": "Алгоритм",
+        "description": "Сравните все методы или выберите нужные.",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "dissemination-prometheus"
+        },
+        "definition": "label_values(dissemination_coverage_ratio, method)",
+        "query": {
+          "query": "label_values(dissemination_coverage_ratio, method)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "includeAll": true,
+        "multi": true
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Выполнено прогонов",
+      "description": "Число прогонов в последней завершённой серии.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_experiment_runs{job=\"dissemination\"}",
+          "instant": true,
+          "legendFormat": "",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "min": 0,
+          "noValue": "—",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Методы × сценарии",
+      "description": "Число сочетаний метода и сценария. Каждое сочетание включает несколько повторов.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_experiment_combinations{job=\"dissemination\"}",
+          "instant": true,
+          "legendFormat": "",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "min": 0,
+          "noValue": "—",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Время работы симулятора",
+      "description": "Фактическое время выполнения серии и формирования отчёта.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_experiment_wall_seconds{job=\"dissemination\"}",
+          "instant": true,
+          "legendFormat": "",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "noValue": "—",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Данные обновлены",
+      "description": "Время последней успешной публикации результатов в Pushgateway.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "push_time_seconds{job=\"dissemination\"} * 1000",
+          "instant": true,
+          "legendFormat": "",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeAsIso",
+          "min": 0,
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Итоговый охват узлов",
+      "description": "Средняя доля выживших узлов, получивших обновление к концу прогона.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_coverage_ratio{job=\"dissemination\",nodes=\"$nodes\",loss=\"$loss\",failed=\"$failed\",source_crash=\"$source_crash\",method=~\"$method\"}",
+          "instant": true,
+          "legendFormat": "{{method}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "noValue": "—",
+          "decimals": 1,
+          "max": 1,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 6,
+      "title": "Прогоны с полным охватом",
+      "description": "Доля прогонов, в которых обновление получили все выжившие узлы.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_reach_100_ratio{job=\"dissemination\",nodes=\"$nodes\",loss=\"$loss\",failed=\"$failed\",source_crash=\"$source_crash\",method=~\"$method\"}",
+          "instant": true,
+          "legendFormat": "{{method}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "noValue": "—",
+          "decimals": 1,
+          "max": 1,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 7,
+      "title": "Время до охвата 95 %",
+      "description": "Медиана модельного времени среди прогонов, достигших порога. При отсутствии таких прогонов значение не показывается.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_t95_median_seconds{job=\"dissemination\",nodes=\"$nodes\",loss=\"$loss\",failed=\"$failed\",source_crash=\"$source_crash\",method=~\"$method\"}",
+          "instant": true,
+          "legendFormat": "{{method}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 8,
+      "title": "Время до полного охвата",
+      "description": "Медиана и 90-й процентиль модельного времени среди прогонов с полным охватом.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_t100_median_seconds{job=\"dissemination\",nodes=\"$nodes\",loss=\"$loss\",failed=\"$failed\",source_crash=\"$source_crash\",method=~\"$method\"}",
+          "instant": true,
+          "legendFormat": "{{method}} · медиана",
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_t100_p90_seconds{job=\"dissemination\",nodes=\"$nodes\",loss=\"$loss\",failed=\"$failed\",source_crash=\"$source_crash\",method=~\"$method\"}",
+          "instant": true,
+          "legendFormat": "{{method}} · p90",
+          "range": false,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 9,
+      "title": "Попытки доставки",
+      "description": "Среднее число попыток доставки за прогон, включая запросы и ответы gossip.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_packets_mean{job=\"dissemination\",nodes=\"$nodes\",loss=\"$loss\",failed=\"$failed\",source_crash=\"$source_crash\",method=~\"$method\"}",
+          "instant": true,
+          "legendFormat": "{{method}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "min": 0,
+          "noValue": "—",
+          "decimals": 1,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 10,
+      "title": "Потери и недоступные получатели",
+      "description": "Среднее число пакетов, потерянных в канале, и пакетов, прошедших проверку потерь, но адресованных отказавшему узлу.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_lost_packets_mean{job=\"dissemination\",nodes=\"$nodes\",loss=\"$loss\",failed=\"$failed\",source_crash=\"$source_crash\",method=~\"$method\"}",
+          "instant": true,
+          "legendFormat": "{{method}} · потери",
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "dissemination_dead_recipient_packets_mean{job=\"dissemination\",nodes=\"$nodes\",loss=\"$loss\",failed=\"$failed\",source_crash=\"$source_crash\",method=~\"$method\"}",
+          "instant": true,
+          "legendFormat": "{{method}} · отказы",
+          "range": false,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "min": 0,
+          "noValue": "—",
+          "decimals": 1,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "valueMode": "color"
+      }
+    }
+  ]
+}

@@ -24,6 +24,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -43,14 +44,18 @@ final class ClusterCoordinator {
     private static final int START_LEAD_MS = 350;
     private static final int POLL_MS = 100;
     private static final int RESOURCE_SAMPLE_LEAD_MS = 60;
+    private static final int SERIES_PAUSE_MS = 2_000;
     private final AlgorithmCatalog algorithms;
     private final int port;
     private final ContainerMetrics containerMetrics;
+    private final PacketGraphs packetGraphs = new PacketGraphs();
     private final ConcurrentHashMap<String, Peer> registered = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, ClusterResult> latest = new ConcurrentHashMap<>();
     private final ExecutorService tasks = Executors.newVirtualThreadPerTaskExecutor();
     private final ReentrantLock control = new ReentrantLock();
     private final AtomicBoolean running = new AtomicBoolean();
+    private volatile boolean seriesRunning;
+    private volatile String activeAlgorithm;
     private ServerSocket server;
     private ClusterRelay relay;
 
@@ -141,9 +146,33 @@ final class ClusterCoordinator {
     ClusterInfo info() {
         var peers = peers().stream().map(peer -> new PeerInfo(peer.name(), peer.address().getAddress().getHostAddress(),
                 peer.address().getPort())).toList();
-        var methods = algorithms.algorithms().stream().filter(NodeDisseminationAlgorithm.class::isInstance)
+        return new ClusterInfo(peers.size(), running.get() || seriesRunning, peers, networkMethods());
+    }
+
+    List<String> networkMethods() {
+        return algorithms.algorithms().stream().filter(NodeDisseminationAlgorithm.class::isInstance)
                 .map(DisseminationAlgorithm::id).toList();
-        return new ClusterInfo(peers.size(), running.get(), peers, methods);
+    }
+
+    void runSeries(List<ClusterRequest> requests, Consumer<String> onStart, Consumer<ClusterResult> onFinish)
+            throws InterruptedException {
+        if (!control.tryLock(250, TimeUnit.MILLISECONDS)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Другой сетевой эксперимент уже выполняется.");
+        }
+        seriesRunning = true;
+        try {
+            for (int index = 0; index < requests.size(); index++) {
+                if (index > 0) {
+                    Thread.sleep(SERIES_PAUSE_MS);
+                }
+                ClusterRequest request = requests.get(index);
+                onStart.accept(request.method());
+                onFinish.accept(run(request));
+            }
+        } finally {
+            seriesRunning = false;
+            control.unlock();
+        }
     }
 
     ClusterResult run(ClusterRequest request) throws InterruptedException {
@@ -152,6 +181,7 @@ final class ClusterCoordinator {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Другой сетевой эксперимент уже выполняется.");
         }
         running.set(true);
+        activeAlgorithm = request.method();
 
         List<Peer> peers = List.of();
         ContainerMetrics.RunTracker resources = null;
@@ -173,8 +203,9 @@ final class ClusterCoordinator {
                     request.timeoutMillis(), request.nodes())));
             requireReady(acknowledgements);
             resources = containerMetrics.track(peers.stream().map(Peer::name).toList());
-            var transport = relay.prepare(token, targets);
             long start = System.currentTimeMillis() + START_LEAD_MS;
+            var capture = request.trace() ? new PacketGraphs.Capture(start) : null;
+            var transport = relay.prepare(token, targets, capture);
             requireReady(exchange(peers, (peer, index) -> peer.start(start)));
 
             if (containerMetrics.enabled()) {
@@ -198,8 +229,13 @@ final class ClusterCoordinator {
             var samples = exchange(peers, (peer, index) -> peer.sample(ClusterWire.STOP));
             stopped = true;
             resources.observeNetwork(samples);
+            relay.clear();
+            var captured = capture == null ? null : capture.finish();
             var result = result(runId, request, peers, failures, samples, start, elapsed, surviving, transport.forwarded().get());
             resources.finish(result);
+            if (captured != null) {
+                packetGraphs.save(result, captured);
+            }
             latest.put(request.method(), result);
             return result;
         } finally {
@@ -214,6 +250,7 @@ final class ClusterCoordinator {
                 if (relay != null) {
                     relay.clear();
                 }
+                activeAlgorithm = null;
                 running.set(false);
                 control.unlock();
             }
@@ -225,10 +262,14 @@ final class ClusterCoordinator {
     }
 
     byte[] containerMetrics() throws IOException {
-        return containerMetrics.expose(List.copyOf(registered.keySet()));
+        return containerMetrics.expose(List.copyOf(registered.keySet()), networkMethods(), activeAlgorithm);
     }
 
-    private void validate(ClusterRequest request) {
+    PacketGraphs packetGraphs() {
+        return packetGraphs;
+    }
+
+    void validate(ClusterRequest request) {
         if (request.nodes() < 2 || request.nodes() > ClusterWire.MAX_NODES
                 || !(request.loss() >= 0 && request.loss() <= 1)
                 || !(request.failed() >= 0 && request.failed() < 1)
@@ -323,7 +364,8 @@ final class ClusterCoordinator {
         int informed = arrivals.size();
         return new ClusterResult(id, Instant.ofEpochMilli(start), request, surviving, informed,
                 (double) informed / surviving, reach(arrivals, surviving, 50), reach(arrivals, surviving, 95),
-                reach(arrivals, surviving, 100), elapsed, sent, forwarded, dropped, received, sendErrors, disconnected, nodes);
+                reach(arrivals, surviving, 100), elapsed, sent, forwarded, dropped, received, sendErrors, disconnected, nodes,
+                request.trace() ? "/graph.html?runId=" + id : null);
     }
 
     private static Long reach(List<Long> arrivals, int surviving, int percent) {
@@ -405,7 +447,7 @@ final class ClusterCoordinator {
     }
 
     record ClusterRequest(String method, int nodes, double loss, double failed, int sourceCrash,
-                          int roundMillis, int timeoutMillis, long seed) {}
+                          int roundMillis, int timeoutMillis, long seed, boolean trace) {}
 
     record ClusterInfo(int registered, boolean running, List<PeerInfo> peers, List<String> methods) {}
 
@@ -414,7 +456,7 @@ final class ClusterCoordinator {
     record ClusterResult(UUID runId, Instant startedAt, ClusterRequest request, int surviving, int informed,
                          double coverage, Long t50Millis, Long t95Millis, Long t100Millis, long elapsedMillis,
                          long sentPackets, long forwardedPackets, long injectedDrops, long receivedPackets, long sendErrors,
-                         int disconnected, List<NodeResult> nodes) {}
+                         int disconnected, List<NodeResult> nodes, String graphUrl) {}
 
     record NodeResult(int node, String name, boolean failedAtStart, boolean connected, Long firstMillis,
                       long sentPackets, long injectedDrops, long receivedPackets, long sendErrors) {}

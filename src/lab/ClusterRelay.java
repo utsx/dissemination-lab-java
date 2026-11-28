@@ -19,8 +19,8 @@ final class ClusterRelay implements AutoCloseable {
         Thread.ofPlatform().daemon().name("cluster-udp-relay").start(this::receive);
     }
 
-    Session prepare(long token, List<InetSocketAddress> peers) {
-        var prepared = new Session(token, peers, new AtomicLong());
+    Session prepare(long token, List<InetSocketAddress> peers, PacketGraphs.Capture capture) {
+        var prepared = new Session(token, peers, new AtomicLong(), capture);
         session = prepared;
         return prepared;
     }
@@ -52,6 +52,9 @@ final class ClusterRelay implements AutoCloseable {
                     packet.setSocketAddress(current.peers().get(recipient));
                     socket.send(packet);
                     current.forwarded().incrementAndGet();
+                    if (current.capture() != null) {
+                        current.capture().record(sender, recipient, type);
+                    }
                 }
             } catch (IOException exception) {
                 if (!socket.isClosed()) {
@@ -66,5 +69,5 @@ final class ClusterRelay implements AutoCloseable {
         socket.close();
     }
 
-    record Session(long token, List<InetSocketAddress> peers, AtomicLong forwarded) {}
+    record Session(long token, List<InetSocketAddress> peers, AtomicLong forwarded, PacketGraphs.Capture capture) {}
 }

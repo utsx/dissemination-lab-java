@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Граф передачи пакетов</title>
+  <style>
+    :root { color: #142a31; background: #eaf2f2; font: 16px/1.45 system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1040px; margin: auto; padding: clamp(14px,4vw,34px); }
+    header, section { background: #fff; border: 1px solid #cadbde; border-radius: 12px; padding: clamp(14px,3vw,24px); margin-bottom: 14px; }
+    header { border-top: 5px solid #086657; }
+    h1 { margin: 0 0 6px; font-size: clamp(1.65rem,4vw,2.4rem); line-height: 1.12; }
+    p { margin: 6px 0; }
+    a { color: #075f52; }
+    nav, .legend, .controls { display: flex; flex-wrap: wrap; gap: 8px 15px; align-items: center; }
+    nav { margin-top: 10px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; font-weight: 600; }
+    select { width: 100%; padding: 7px; border: 1px solid #96adb2; border-radius: 7px; color: inherit; background: white; font: inherit; }
+    button { padding: 7px 13px; border: 0; border-radius: 7px; background: #086657; color: white; font: inherit; font-weight: 650; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #218780; outline-offset: 3px; }
+    .controls { margin-top: 10px; }
+    .range { flex: 1 1 180px; }
+    input[type=range] { width: 100%; accent-color: #086657; }
+    .legend { font-size: .85rem; }
+    .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 3px; background: var(--color); }
+    canvas { display: block; width: 100%; height: clamp(300px,64vw,610px); margin: 8px 0; background: #f8fbfb; border: 1px solid #dce8e9; border-radius: 8px; }
+    #node-info { color: #3b575e; overflow-wrap: anywhere; }
+  </style>
+  <script src="/graph.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Граф передачи пакетов</h1>
+    <p>Стрелки показывают UDP-пакеты, пересланные ретранслятором. Цвет узла меняется в момент первого получения обновления.</p>
+    <nav><a href="/swagger-ui/index.html">Swagger UI</a><a href="/cluster.html">Сетевой стенд</a></nav>
+  </header>
+  <section>
+    <label>Прогон<select id="run" disabled></select></label>
+    <p id="status" role="status">Загружаю записанные прогоны…</p>
+  </section>
+  <section id="viewer" hidden>
+    <p id="summary"></p>
+    <div class="controls">
+      <button id="play" type="button">Воспроизвести</button>
+      <label class="range">Время прогона <output id="position"></output><input id="time" type="range" min="0" value="0"></label>
+      <label>Показать связи узла<select id="focus"><option value="">Все узлы</option></select></label>
+    </div>
+    <canvas id="graph" role="img" aria-label="Граф передач пакетов между Java-контейнерами"></canvas>
+    <div class="legend">
+      <span><i class="swatch" style="--color:#087d67"></i>Обновление</span>
+      <span><i class="swatch" style="--color:#aa5a12"></i>Запрос</span>
+      <span><i class="swatch" style="--color:#248d76"></i>Получил обновление</span>
+      <span><i class="swatch" style="--color:#a1b2b7"></i>Ожидает обновление</span>
+      <span><i class="swatch" style="--color:#be5c48"></i>Недоступен</span>
+    </div>
+    <p id="node-info"></p>
+  </section>
+</main>
+</body>
+</html>

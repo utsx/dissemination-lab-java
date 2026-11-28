@@ -45,7 +45,7 @@
     <h1>Распространение по сети</h1>
     <p id="cluster-state" class="registered" aria-live="polite">Подключаемся к координатору…</p>
     <p>Каждый участник запускается в отдельной JVM. Узлы передают сообщения по UDP через внутренний ретранслятор.</p>
-    <nav><a href="/demo.html">Дискретная модель</a><a href="/api/cluster">Список подключений</a></nav>
+    <nav><a href="/swagger-ui/index.html">Swagger UI</a><a href="/graph.html">Графы передач</a><a href="/api/cluster">Список подключений</a><a href="/demo.html">Дискретная модель</a></nav>
   </header>
   <form id="cluster-form">
     <div class="parameters">
@@ -60,6 +60,7 @@
   <p id="cluster-progress" class="status" role="status" hidden></p>
   <section id="cluster-results" hidden>
     <h2>Фактические результаты</h2>
+    <p><a id="cluster-graph" href="/graph.html">Граф передач этого прогона</a></p>
     <dl id="cluster-numbers" class="metrics"></dl>
     <div class="legend">
       <span><i class="node informed"></i>Получил обновление</span>

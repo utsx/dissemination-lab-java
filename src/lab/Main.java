@@ -18,7 +18,8 @@ public final class Main {
         if (args.length == 1 && args[0].equals("--serve")) {
             application.web(WebApplicationType.SERVLET)
                     .properties("spring.web.resources.static-locations=classpath:/static/,file:./results/",
-                            "spring.mvc.problemdetails.enabled=true")
+                            "spring.mvc.problemdetails.enabled=true",
+                            "springdoc.paths-to-match=/api/cluster,/api/cluster/**")
                     .run();
             return;
         }

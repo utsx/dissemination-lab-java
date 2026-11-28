@@ -48,6 +48,7 @@ function metric(name, value) {
 }
 
 function show(result) {
+  document.querySelector("#cluster-graph").href = result.graphUrl;
   const millis = value => value === null ? "—" : format.format(value) + " мс";
   numbers.replaceChildren(
     metric("Охват", result.informed + "/" + result.surviving),
@@ -79,6 +80,7 @@ form.addEventListener("submit", async event => {
   const window = Math.max(4000, Number(params.get("nodes")) * 20 + 1500,
     Number(params.get("sourceCrash")) * 20 + 500);
   params.set("timeoutMillis", String(window));
+  params.set("trace", "true");
   requesting = true;
   updateButton();
   results.hidden = true;

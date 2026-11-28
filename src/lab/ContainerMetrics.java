@@ -41,8 +41,11 @@ final class ContainerMetrics {
         return new RunTracker(containers);
     }
 
-    byte[] expose(Collection<String> containers) throws IOException {
+    byte[] expose(Collection<String> containers, List<String> methods, String activeAlgorithm) throws IOException {
         var registry = new PrometheusRegistry();
+        var active = Gauge.builder().name("dissemination_network_algorithm_active")
+                .help("Algorithm active during the current network run").labelNames("method").register(registry);
+        methods.forEach(method -> active.labelValues(method).set(method.equals(activeAlgorithm) ? 1 : 0));
         var cpu = Counter.builder().name("dissemination_container_cpu_usage_seconds_total")
                 .help("Cumulative CPU time charged to this Docker container")
                 .labelNames("container").register(registry);

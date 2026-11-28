@@ -7,7 +7,7 @@
     "UDP"
   ],
   "schemaVersion": 41,
-  "version": 8,
+  "version": 11,
   "editable": false,
   "timezone": "browser",
   "refresh": "1s",
@@ -220,14 +220,14 @@
       }
     },
     {
-      "id": 6,
-      "title": "CPU по контейнерам",
-      "type": "timeseries",
+      "id": 13,
+      "title": "Порядок выполнения алгоритмов",
+      "type": "state-timeline",
       "datasource": {
         "type": "prometheus",
         "uid": "dissemination-prometheus"
       },
-      "description": "Загрузка CPU для каждого выбранного контейнера в долях одного логического ядра.",
+      "description": "Зелёный интервал показывает выполнение одного алгоритма. Серия запускает следующий алгоритм после завершения предыдущего и паузы в 2 секунды.",
       "gridPos": {
         "x": 0,
         "y": 4,
@@ -241,7 +241,91 @@
             "uid": "dissemination-prometheus"
           },
           "editorMode": "code",
-          "expr": "irate(dissemination_container_cpu_usage_seconds_total{container=~\"${container:regex}\"}[2s])",
+          "expr": "dissemination_network_algorithm_active",
+          "refId": "A",
+          "legendFormat": "{{method}}",
+          "instant": false,
+          "range": true,
+          "interval": "500ms"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Пауза",
+                  "color": "#29333b",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Выполняется",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#29333b",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "alignValue": "left",
+        "rowHeight": 0.75,
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "CPU по контейнерам",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "description": "Загрузка CPU для каждого выбранного контейнера в долях одного логического ядра. Фильтр алгоритма показывает интервалы, когда он выполнялся.",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(irate(dissemination_container_cpu_usage_seconds_total{container=~\"${container:regex}\"}[2s])) and on() ((dissemination_network_algorithm_active{method=\"${algorithm:raw}\"} == 1) or (label_replace(vector(1), \"method\", \"__all__\", \"__name__\", \".*\") and on(method) label_replace(vector(1), \"method\", \"${algorithm:raw}\", \"__name__\", \".*\")))",
           "refId": "A",
           "legendFormat": "{{container}} · CPU",
           "instant": false,
@@ -285,10 +369,10 @@
         "type": "prometheus",
         "uid": "dissemination-prometheus"
       },
-      "description": "Рабочий набор памяти каждого выбранного контейнера по данным cgroup v2.",
+      "description": "Рабочий набор памяти каждого выбранного контейнера по данным cgroup v2. Фильтр алгоритма показывает интервалы, когда он выполнялся.",
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 20,
         "w": 24,
         "h": 8
       },
@@ -299,7 +383,7 @@
             "uid": "dissemination-prometheus"
           },
           "editorMode": "code",
-          "expr": "dissemination_container_memory_working_set_bytes{container=~\"${container:regex}\"}",
+          "expr": "(dissemination_container_memory_working_set_bytes{container=~\"${container:regex}\"}) and on() ((dissemination_network_algorithm_active{method=\"${algorithm:raw}\"} == 1) or (label_replace(vector(1), \"method\", \"__all__\", \"__name__\", \".*\") and on(method) label_replace(vector(1), \"method\", \"${algorithm:raw}\", \"__name__\", \".*\")))",
           "refId": "B",
           "legendFormat": "{{container}} · RAM",
           "instant": false,
@@ -343,10 +427,10 @@
         "type": "prometheus",
         "uid": "dissemination-prometheus"
       },
-      "description": "Скорость отбрасывания пакетов по каждому отправителю, средняя за 2 секунды.",
+      "description": "Скорость отбрасывания пакетов по каждому отправителю, средняя за 2 секунды. Фильтр алгоритма показывает интервалы, когда он выполнялся.",
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 28,
         "w": 24,
         "h": 8
       },
@@ -357,7 +441,7 @@
             "uid": "dissemination-prometheus"
           },
           "editorMode": "code",
-          "expr": "rate(dissemination_container_dropped_packets_total{container=~\"${container:regex}\"}[2s])",
+          "expr": "(rate(dissemination_container_dropped_packets_total{container=~\"${container:regex}\"}[2s])) and on() ((dissemination_network_algorithm_active{method=\"${algorithm:raw}\"} == 1) or (label_replace(vector(1), \"method\", \"__all__\", \"__name__\", \".*\") and on(method) label_replace(vector(1), \"method\", \"${algorithm:raw}\", \"__name__\", \".*\")))",
           "refId": "C",
           "legendFormat": "{{container}} · Потери",
           "instant": false,
@@ -411,7 +495,7 @@
       "description": "CPU усреднён между стартовым и финальным снимками. Память — максимум по снятым значениям. Снимки сохраняют короткий прогон, даже если он завершился между опросами Prometheus. Потери посчитаны по отправителям. Пустая доля означает, что контейнер не отправлял пакеты.",
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 36,
         "w": 24,
         "h": 10
       },
@@ -622,7 +706,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 46,
         "w": 12,
         "h": 10
       },
@@ -673,7 +757,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 38,
+        "y": 46,
         "w": 12,
         "h": 10
       },
@@ -735,7 +819,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 56,
         "w": 12,
         "h": 10
       },
@@ -797,7 +881,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 48,
+        "y": 56,
         "w": 12,
         "h": 10
       },
@@ -868,6 +952,32 @@
         "multi": true,
         "allValue": ".*",
         "options": []
+      },
+      {
+        "type": "query",
+        "name": "algorithm",
+        "label": "Алгоритм",
+        "description": "Выбор показывает интервалы выбранного алгоритма на графиках CPU, памяти и потерь.",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "dissemination-prometheus"
+        },
+        "definition": "label_values(dissemination_network_algorithm_active, method)",
+        "query": {
+          "query": "label_values(dissemination_network_algorithm_active, method)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "refresh": 1,
+        "sort": 1,
+        "includeAll": true,
+        "multi": false,
+        "allValue": "__all__"
       }
     ]
   },
@@ -880,5 +990,19 @@
       "1m",
       "5m"
     ]
-  }
+  },
+  "links": [
+    {
+      "title": "Swagger UI",
+      "type": "link",
+      "url": "http://127.0.0.1:8765/swagger-ui/index.html",
+      "targetBlank": true
+    },
+    {
+      "title": "Граф передачи пакетов",
+      "type": "link",
+      "url": "http://127.0.0.1:8765/graph.html",
+      "targetBlank": true
+    }
+  ]
 }

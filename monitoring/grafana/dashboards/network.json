@@ -7,7 +7,7 @@
     "UDP"
   ],
   "schemaVersion": 41,
-  "version": 7,
+  "version": 8,
   "editable": false,
   "timezone": "browser",
   "refresh": "1s",
@@ -221,18 +221,18 @@
     },
     {
       "id": 6,
-      "title": "CPU, память и потери Java-контейнеров",
+      "title": "CPU по контейнерам",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
         "uid": "dissemination-prometheus"
       },
-      "description": "CPU показан в долях одного логического ядра. Память снимается из cgroup v2. Пунктир показывает скорость отбрасывания пакетов по каждому отправителю, усреднённую за 2 секунды.",
+      "description": "Загрузка CPU для каждого выбранного контейнера в долях одного логического ядра.",
       "gridPos": {
         "x": 0,
         "y": 4,
         "w": 24,
-        "h": 12
+        "h": 8
       },
       "targets": [
         {
@@ -244,32 +244,6 @@
           "expr": "irate(dissemination_container_cpu_usage_seconds_total{container=~\"${container:regex}\"}[2s])",
           "refId": "A",
           "legendFormat": "{{container}} · CPU",
-          "instant": false,
-          "range": true,
-          "interval": "500ms"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "dissemination-prometheus"
-          },
-          "editorMode": "code",
-          "expr": "dissemination_container_memory_working_set_bytes{container=~\"${container:regex}\"}",
-          "refId": "B",
-          "legendFormat": "{{container}} · RAM",
-          "instant": false,
-          "range": true,
-          "interval": "500ms"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "dissemination-prometheus"
-          },
-          "editorMode": "code",
-          "expr": "rate(dissemination_container_dropped_packets_total{container=~\"${container:regex}\"}[2s])",
-          "refId": "C",
-          "legendFormat": "{{container}} · Потери",
           "instant": false,
           "range": true,
           "interval": "500ms"
@@ -300,58 +274,130 @@
             "showPoints": "never"
           }
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byFrameRefID",
-              "options": "B"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "bytes"
-              },
-              {
-                "id": "custom.axisPlacement",
-                "value": "right"
-              },
-              {
-                "id": "custom.axisLabel",
-                "value": "Память"
-              }
-            ]
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "title": "Память по контейнерам",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "description": "Рабочий набор памяти каждого выбранного контейнера по данным cgroup v2.",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
           },
-          {
-            "matcher": {
-              "id": "byFrameRefID",
-              "options": "C"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "none"
-              },
-              {
-                "id": "custom.axisPlacement",
-                "value": "right"
-              },
-              {
-                "id": "custom.axisLabel",
-                "value": "Потери, пак./с"
-              },
-              {
-                "id": "custom.lineStyle",
-                "value": {
-                  "fill": "dash",
-                  "dash": [
-                    6,
-                    4
-                  ]
-                }
-              }
-            ]
+          "editorMode": "code",
+          "expr": "dissemination_container_memory_working_set_bytes{container=~\"${container:regex}\"}",
+          "refId": "B",
+          "legendFormat": "{{container}} · RAM",
+          "instant": false,
+          "range": true,
+          "interval": "500ms"
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisPlacement": "left",
+            "axisLabel": "Память",
+            "lineWidth": 1,
+            "showPoints": "never"
           }
-        ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "title": "Потери пакетов по контейнерам",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dissemination-prometheus"
+      },
+      "description": "Скорость отбрасывания пакетов по каждому отправителю, средняя за 2 секунды.",
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dissemination-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "rate(dissemination_container_dropped_packets_total{container=~\"${container:regex}\"}[2s])",
+          "refId": "C",
+          "legendFormat": "{{container}} · Потери",
+          "instant": false,
+          "range": true,
+          "interval": "500ms"
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisPlacement": "left",
+            "axisLabel": "Потери, пак./с",
+            "lineWidth": 1,
+            "showPoints": "never",
+            "lineStyle": {
+              "fill": "dash",
+              "dash": [
+                6,
+                4
+              ]
+            }
+          }
+        },
+        "overrides": []
       }
     },
     {
@@ -365,7 +411,7 @@
       "description": "CPU усреднён между стартовым и финальным снимками. Память — максимум по снятым значениям. Снимки сохраняют короткий прогон, даже если он завершился между опросами Prometheus. Потери посчитаны по отправителям. Пустая доля означает, что контейнер не отправлял пакеты.",
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 28,
         "w": 24,
         "h": 10
       },
@@ -576,7 +622,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 38,
         "w": 12,
         "h": 10
       },
@@ -627,7 +673,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 26,
+        "y": 38,
         "w": 12,
         "h": 10
       },
@@ -689,7 +735,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 48,
         "w": 12,
         "h": 10
       },
@@ -751,7 +797,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 36,
+        "y": 48,
         "w": 12,
         "h": 10
       },

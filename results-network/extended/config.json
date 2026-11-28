@@ -1,0 +1,90 @@
+{
+  "created_at": "2026-11-28T13:03:15.722894+00:00",
+  "implementation_commit": "0aeb996a3b8a87fe5eef522ab2ac60081b00d464",
+  "registered_java_containers": 120,
+  "comparison": {
+    "scenarios": [
+      {
+        "scenario": "baseline",
+        "loss": 0.0,
+        "failed": 0.0,
+        "source_crash": 0
+      },
+      {
+        "scenario": "loss-10",
+        "loss": 0.1,
+        "failed": 0.0,
+        "source_crash": 0
+      },
+      {
+        "scenario": "loss-30",
+        "loss": 0.3,
+        "failed": 0.0,
+        "source_crash": 0
+      },
+      {
+        "scenario": "loss-50",
+        "loss": 0.5,
+        "failed": 0.0,
+        "source_crash": 0
+      },
+      {
+        "scenario": "loss-30-failed-10",
+        "loss": 0.3,
+        "failed": 0.1,
+        "source_crash": 0
+      },
+      {
+        "scenario": "loss-30-failed-30",
+        "loss": 0.3,
+        "failed": 0.3,
+        "source_crash": 0
+      },
+      {
+        "scenario": "loss-30-failed-10-source-3",
+        "loss": 0.3,
+        "failed": 0.1,
+        "source_crash": 3
+      }
+    ],
+    "methods": [
+      "unicast",
+      "multicast",
+      "broadcast",
+      "push",
+      "push-fanout",
+      "push-pull"
+    ],
+    "seeds": [
+      20261120,
+      20261121,
+      20261122,
+      20261123,
+      20261124,
+      20261125,
+      20261126,
+      20261127,
+      20261128,
+      20261129
+    ],
+    "round_ms": 20,
+    "timeout_ms": 4000,
+    "ordering": "seed blocks; shuffled by Random(20261128)",
+    "runs": 420
+  },
+  "slow_gossip": {
+    "scenario": "loss-30-failed-10",
+    "methods": [
+      "push",
+      "push-fanout",
+      "push-pull"
+    ],
+    "seeds": [
+      20262220,
+      20262221
+    ],
+    "round_ms": 1000,
+    "timeout_ms": 30000,
+    "runs": 6
+  }
+}
